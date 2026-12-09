@@ -16,6 +16,7 @@ import { modelDraftFrom } from "@/components/model-form/modelDraft";
 import { backLinkState, useGoBack } from "@/router/backLink";
 import { buildPath, paths } from "@/router/routes";
 import { apiClient, isNotFound, useInvalidateModels, useModel, type ModelConfigSpec } from "@/api";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -139,16 +140,18 @@ export function ModelDetailsPage() {
                     await navigate(paths.models);
                   }}
                 />
-                <Link to={copyPath(paths.modelNew, { namespace, name })}>
-                  <Button icon={<Copy size={14} />} data-testid="model-copy">
-                    New model from this
-                  </Button>
-                </Link>
-                <Link to={buildPath(paths.modelEdit, { namespace, name })} state={backLinkState(location, "Model")}>
-                  <Button type="primary" icon={<Pencil size={14} />} data-testid="model-edit">
-                    Edit
-                  </Button>
-                </Link>
+                <ConfigurationWrite>
+                  <Link to={copyPath(paths.modelNew, { namespace, name })}>
+                    <Button icon={<Copy size={14} />} data-testid="model-copy">
+                      New model from this
+                    </Button>
+                  </Link>
+                  <Link to={buildPath(paths.modelEdit, { namespace, name })} state={backLinkState(location, "Model")}>
+                    <Button type="primary" icon={<Pencil size={14} />} data-testid="model-edit">
+                      Edit
+                    </Button>
+                  </Link>
+                </ConfigurationWrite>
               </>
             ) : null}
             <RefreshButton onRefresh={model.refresh} what="Model" loading={model.isLoading} disabled={missing} iconOnly />

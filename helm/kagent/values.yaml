@@ -159,12 +159,20 @@ config:
   server:
     auth:
       mode: insecure
-      # Optional tenant authorization for verified OIDC groups in trusted-proxy mode.
+      # Optional tenant authorization for OIDC groups in trusted-proxy mode. The
+      # controller verifies the forwarded ID token against issuerUrl and clientId.
       # oidcTenantAccess:
+      #   issuerUrl: https://id.example.com/realms/agents
+      #   clientId: kagent
       #   groupsClaim: groups
       #   adminGroups: [kagent-platform-admins]
+      #   # false manages configuration as code: nobody changes it through Kagent.
+      #   allowConfigurationWrites: true
+      #   # Optional: only these groups may change configuration.
+      #   configurationWriterGroups: [kagent-editors]
       #   grants:
-      #     - groups: [kagent-team-a]
+      #     - tenant: team-a  # matches ui.tenants[].id
+      #       groups: [kagent-team-a]
       #       namespaces: [team-a]
       # Opt in to Kubernetes TokenReview authentication independently of the mode.
       # serviceAccount:
@@ -567,8 +575,9 @@ ui:
     # Path to redirect users to when they click "Sign in with SSO" on the login page
     # Default: /oauth2/start (oauth2-proxy's authentication start endpoint)
     ssoRedirectPath: "/oauth2/start"
-  # -- UI tenants, each with id, name, OIDC groups and an origin-relative apiBasePath.
-  # Configure the gateway to authenticate and authorize each API path independently.
+  # -- UI tenants, each with id, name and OIDC groups. The UI sends the selected id in
+  # X-Kagent-Tenant, matching config.server.auth.oidcTenantAccess grants' tenant. An
+  # optional origin-relative apiBasePath routes a tenant to its own backend instead.
   tenants: []
   # -- Client-side chat stream inactivity timeout (seconds). The browser aborts a
   # streaming response if no event is received within this window. Should be >=

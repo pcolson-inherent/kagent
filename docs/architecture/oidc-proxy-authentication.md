@@ -162,14 +162,14 @@ differs.
 | `config.server.auth.mode` | `insecure` | Select `insecure` or `trusted-proxy` |
 | `config.server.auth.userIdClaim` | Empty (`sub`) | JWT identity claim, falling back to `sub` |
 | `config.server.auth.serviceAccount` | Unset | Opt in to local TokenReview authentication with a configured authority |
-| `config.server.auth.oidcTenantAccess` | Unset | Map groups from the verified OIDC credential to namespaces |
+| `config.server.auth.oidcTenantAccess` | Unset | Verify the forwarded ID token and map its groups to namespaces |
 | `ui.auth.ssoRedirectPath` | `/oauth2/start` | Start or restart browser sign-in |
 | `ui.auth.required` | `false` | Require an external proxy session. Always enabled with the bundled proxy or with tenants |
 | `ui.auth.userInfoPath` | `/oauth2/userinfo` | Read the session from the proxy |
 | `ui.auth.signOutPath` | `/oauth2/sign_out` | Clear the proxy session |
 
 See the [UI tenant configuration](../../ui/README.md#oidc-and-tenants) for
-mapping OIDC groups to separately routed API backends.
+the tenant picker and for separately routed API backends.
 
 For a release named `kagent`, register
 `https://agents.example.com/oauth2/callback` with your OIDC provider. Create a
@@ -226,22 +226,33 @@ config:
     auth:
       mode: trusted-proxy
       oidcTenantAccess:
+        issuerUrl: https://id.example.com/realms/agents
+        clientId: kagent
         groupsClaim: groups
         adminGroups: [kagent-platform-admins]
         grants:
-          - groups: [kagent-team-a]
+          - tenant: team-a
+            groups: [kagent-team-a]
             namespaces: [team-a]
-          - groups: [kagent-team-b]
+          - tenant: team-b
+            groups: [kagent-team-b]
             namespaces: [team-b]
 ```
 
-The named claim must contain an array of groups in the bearer JWT that the
-trusted proxy forwards. A user receives the union of their groups' grants.
-Members can read and modify Kagent configuration in their granted namespaces.
-List operations and UI namespace discovery use the same grants. A user with
-no matching group has no tenant access. The optional administrator groups
-have access across namespaces. Kubernetes service accounts obtain their
-identity through TokenReview and receive no OIDC namespace grants.
+The controller verifies the bearer ID token that the proxy forwards before it
+reads the groups claim. It checks the signature against the issuer's published
+keys, and it checks the issuer, the `clientId` audience and the expiry.
+`issuerUrl` and `clientId` are required. They usually match the proxy's
+`oidc-issuer-url` and client ID. The controller needs HTTPS egress to the
+issuer's discovery document and key set. It discovers them on the first request,
+so an unreachable issuer rejects requests without stopping the controller.
+
+The named claim must contain an array of groups. Members can read and modify
+Kagent configuration in their granted namespaces. List operations and UI
+namespace discovery use the same grants. A user with no matching group has no
+tenant access. The optional administrator groups have access across namespaces.
+Kubernetes service accounts obtain their identity through TokenReview and
+receive no OIDC namespace grants.
 
 The namespace on the CRD defines its tenant boundary. `Agent.spec.template.ref`
 continues to resolve within that namespace. Kagent's existing cross-namespace
@@ -249,10 +260,45 @@ model and tool sharing rules still govern those references. Direct Kubernetes
 API access follows Kubernetes RBAC. Conversation and schedule ownership is
 enforced by their existing services.
 
-The shared controller enforces grants for every Kagent API request regardless
-of which UI route was used. A person in multiple tenant groups can see the
-combined authorized namespaces on that controller. Point the UI at the shared
-controller's API to use that view and its namespace filters.
+### Selecting a tenant
+
+Without a tenant selection, a user receives the union of their groups' grants.
+A client selects one tenant with the `X-Kagent-Tenant` header. The controller
+then applies only the grants carrying that `tenant` ID, for reads and writes
+alike. An administrator who selects a tenant sees all of that tenant's
+namespaces. An unknown tenant, or one the user has no group in, grants no
+namespaces. The header can only narrow the user's grants, so it is not a
+credential.
+
+The UI sends the header for the tenant chosen in its picker. Give each UI tenant
+the same `id` as the matching grants' `tenant`. Several UI tenants can then share
+one controller API without `apiBasePath`.
+
+### Configuration managed as code
+
+By default, members can create, update and delete configuration in their granted
+namespaces. Two settings restrict this:
+
+```yaml
+oidcTenantAccess:
+  # false: nobody, administrators included, changes configuration through Kagent.
+  allowConfigurationWrites: true
+  # Optional: only these groups may change configuration, in their namespaces.
+  configurationWriterGroups: [kagent-editors]
+```
+
+With `allowConfigurationWrites: false`, the controller refuses every create,
+update and delete RPC for Agents, AgentTemplates, Harnesses, SandboxTemplates,
+EgressPolicies, ModelConfigs, MCP servers and prompt libraries with
+`PermissionDenied`. Manage them through Kubernetes, for example with GitOps.
+With `configurationWriterGroups`, only members of those groups can write, and
+still only in their granted namespaces. Administrator groups are not implied;
+add them to the list if they should write. The two settings cannot be combined
+with `allowConfigurationWrites: false`.
+
+Conversations, schedules, checkpoints and sandboxes are not configuration and
+remain available. `GetCurrentUser` reports `configurationReadOnly`, and the UI
+hides its create, copy, edit and delete actions for configuration when it is set.
 
 ## Trust boundary
 
@@ -268,12 +314,17 @@ by `ui.additionalForwardedHeaders`. In `trusted-proxy` mode it always clears
 `X-Agent-Name` and `X-User-Id` on API, A2A, and MCP requests, even if listed,
 as defense in depth; the authenticator does not accept them as Actor identity.
 
+With `oidcTenantAccess`, the controller also verifies the ID token itself, so a
+caller who bypasses the proxy cannot forge the groups that grant tenant access.
+Without it, `ProxyAuthenticator` trusts the proxy's verification.
+
 The chart does not install a dedicated NetworkPolicy enforcing this boundary.
 Operators must restrict UI ingress to the proxy and controller ingress to UI
 nginx and explicitly trusted internal workloads, using NetworkPolicy enforced
 by the cluster's network plugin or equivalent isolation. ClusterIP alone does
 not prevent bypass from another pod. Keep native gRPC, runtime methods, and
 the controller's direct HTTP/MCP listener private. Trusted internal callers
-must validate user credentials before forwarding them. `ProxyAuthenticator`
-rejects an expired `exp` claim, but it does not verify signatures or require an
-expiry claim. These checks do not replace upstream credential verification.
+must validate user credentials before forwarding them. Without
+`oidcTenantAccess`, `ProxyAuthenticator` rejects an expired `exp` claim, but it
+does not verify signatures or require an expiry claim. These checks do not
+replace upstream credential verification.

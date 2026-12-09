@@ -16,6 +16,7 @@ import { createAppRouter, reservedRoutePaths } from "./router/router";
 import { AppExtensionsProvider, ExtensionProviders } from "./appExtensions";
 import { extensionThemes, useAppExtensions } from "./appExtensions";
 import { activeAppExtensions } from "./appExtensions/activeExtensions";
+import { isMockMode } from "./api/config";
 import { useAuth } from "./auth";
 import { isLoginPath, loginDestination } from "./auth/loginRedirect";
 import { returnTo } from "./auth/reauthenticate";
@@ -55,7 +56,8 @@ interface AppProps {
 
 function AppEntry({ tenants, tenant }: AppProps) {
   const { status, user } = useAuth();
-  const required = tenants.length > 0 || env("SSO_REQUIRED") === "true";
+  // Mock mode has no proxy to sign in to, so it overrides the SSO requirement.
+  const required = !isMockMode && (tenants.length > 0 || env("SSO_REQUIRED") === "true");
   const location = window.location;
   if (required && isLoginPath(location.pathname)) {
     const destination = loginDestination(new URLSearchParams(location.search).get("rd"));

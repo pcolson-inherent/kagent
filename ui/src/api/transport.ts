@@ -101,6 +101,28 @@ export function registerAuthTokenSource(source: AuthTokenSource): () => void {
   };
 }
 
+/** The header a shared controller reads to narrow a request to one OIDC tenant. */
+export const TENANT_HEADER = "X-Kagent-Tenant";
+
+let selectedTenant: string | undefined;
+
+/**
+ * Names the tenant every call is made for.
+ *
+ * Several tenants can share one controller. Without this header the controller
+ * answers with the union of the reader's tenant grants; with it, only the
+ * selected tenant's namespaces. The header can only narrow what the reader's
+ * own groups already grant, so it is not a credential.
+ *
+ * @returns a function that removes it again.
+ */
+export function registerTenant(id: string): () => void {
+  selectedTenant = id;
+  return () => {
+    if (selectedTenant === id) selectedTenant = undefined;
+  };
+}
+
 let baseUrlResolver: (() => string | undefined) | undefined;
 
 /**
@@ -172,6 +194,12 @@ const authInterceptor: Interceptor = (next) => (request) => {
   return next(request);
 };
 
+/** Puts the selected tenant on every call, when the deployment has tenants. */
+const tenantInterceptor: Interceptor = (next) => (request) => {
+  if (selectedTenant) request.header.set(TENANT_HEADER, selectedTenant);
+  return next(request);
+};
+
 /**
  * Runs the registered request and response transforms around each call.
  *
@@ -233,7 +261,7 @@ const a2aVersionInterceptor: Interceptor = (next) => (request) => {
  * array read the way the request travels: the token is attached, and then a
  * deployment's own transforms see it already there and can replace it.
  */
-const API_INTERCEPTORS: Interceptor[] = [authInterceptor, transformInterceptor, a2aVersionInterceptor];
+const API_INTERCEPTORS: Interceptor[] = [authInterceptor, tenantInterceptor, transformInterceptor, a2aVersionInterceptor];
 
 /** What an interceptor wraps: one call, in and out. Connect's `AnyFn` is internal. */
 type CallFn = (

@@ -17,30 +17,51 @@ import (
 type Authorizer struct {
 	groupsClaim string
 	adminGroups sets.Set[string]
-	grants      map[string]sets.Set[string]
+	// grants maps each group to its namespaces across all tenants.
+	grants map[string]sets.Set[string]
+	// tenants maps each tenant ID to its groups' namespaces.
+	tenants map[string]map[string]sets.Set[string]
+	// allowWrites is false when configuration is managed as code.
+	allowWrites bool
+	// writerGroups, when non-empty, limits configuration writes to its members.
+	writerGroups sets.Set[string]
 }
 
 var (
-	_ auth.CollectionAuthorizer = (*Authorizer)(nil)
-	_ auth.NamespaceVisibility  = (*Authorizer)(nil)
+	_ auth.CollectionAuthorizer    = (*Authorizer)(nil)
+	_ auth.NamespaceVisibility     = (*Authorizer)(nil)
+	_ auth.ConfigurationWriteGuard = (*Authorizer)(nil)
 )
 
 // New compiles the configured group grants for use by request authorization.
 func New(config *configv1.OIDCTenantAccess) *Authorizer {
 	a := &Authorizer{
-		groupsClaim: cmp.Or(config.GetGroupsClaim(), "groups"),
-		adminGroups: sets.New(config.GetAdminGroups()...),
-		grants:      make(map[string]sets.Set[string]),
+		groupsClaim:  cmp.Or(config.GetGroupsClaim(), "groups"),
+		adminGroups:  sets.New(config.GetAdminGroups()...),
+		grants:       make(map[string]sets.Set[string]),
+		tenants:      make(map[string]map[string]sets.Set[string]),
+		allowWrites:  config.AllowConfigurationWrites == nil || config.GetAllowConfigurationWrites(),
+		writerGroups: sets.New(config.GetConfigurationWriterGroups()...),
 	}
 	for _, grant := range config.GetGrants() {
-		for _, group := range grant.GetGroups() {
-			if a.grants[group] == nil {
-				a.grants[group] = sets.New[string]()
+		grantNamespaces(a.grants, grant)
+		if grant.Tenant != nil {
+			if a.tenants[grant.GetTenant()] == nil {
+				a.tenants[grant.GetTenant()] = make(map[string]sets.Set[string])
 			}
-			a.grants[group].Insert(grant.GetNamespaces()...)
+			grantNamespaces(a.tenants[grant.GetTenant()], grant)
 		}
 	}
 	return a
+}
+
+func grantNamespaces(grants map[string]sets.Set[string], grant *configv1.OIDCTenantNamespaceGrant) {
+	for _, group := range grant.GetGroups() {
+		if grants[group] == nil {
+			grants[group] = sets.New[string]()
+		}
+		grants[group].Insert(grant.GetNamespaces()...)
+	}
 }
 
 func (a *Authorizer) Check(ctx context.Context, principal auth.Principal, verb auth.Verb, resource auth.Resource) error {
@@ -102,16 +123,33 @@ func namespacedCollection(resourceType string) bool {
 	}
 }
 
+// CanWriteConfiguration reports whether the caller may create, update or delete
+// Kagent configuration through the API. Namespace grants still apply.
+func (a *Authorizer) CanWriteConfiguration(principal auth.Principal) bool {
+	if !a.allowWrites {
+		return false
+	}
+	return a.writerGroups.Len() == 0 || slices.ContainsFunc(a.groups(principal), a.writerGroups.Has)
+}
+
 // VisibleNamespaces resolves a user's group grants for namespace discovery.
+//
+// A selected tenant narrows the result to that tenant's grants, including for an
+// administrator, so the UI shows one tenant at a time on a shared controller. An
+// unknown tenant, or one the caller has no group for, grants no namespaces.
 func (a *Authorizer) VisibleNamespaces(principal auth.Principal) ([]string, bool) {
 	groups := a.groups(principal)
+	admin := slices.ContainsFunc(groups, a.adminGroups.Has)
+	grants := a.grants
+	if principal.Tenant != "" {
+		grants = a.tenants[principal.Tenant]
+	} else if admin {
+		return nil, false
+	}
 	namespaces := sets.New[string]()
-	for _, group := range groups {
-		if a.adminGroups.Has(group) {
-			return nil, false
-		}
-		for namespace := range a.grants[group] {
-			namespaces.Insert(namespace)
+	for group, granted := range grants {
+		if admin || slices.Contains(groups, group) {
+			namespaces = namespaces.Union(granted)
 		}
 	}
 	return sets.List(namespaces), true

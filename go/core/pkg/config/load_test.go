@@ -102,7 +102,8 @@ func TestControllerConfig(t *testing.T) {
 }
 
 func TestOIDCTenantAccessConfig(t *testing.T) {
-	validGrant := "oidcTenantAccess: {grants: [{groups: [team-a], namespaces: [team-a]}]}"
+	issuer := "issuerUrl: https://id.example.com/realms/agents, clientId: kagent"
+	validGrant := "oidcTenantAccess: {" + issuer + ", grants: [{tenant: team-a, groups: [team-a], namespaces: [team-a]}]}"
 	scenarios := []struct {
 		name string
 		auth string
@@ -119,8 +120,37 @@ func TestOIDCTenantAccessConfig(t *testing.T) {
 		},
 		{
 			name: "Given a wildcard namespace in a tenant grant, when loading the configuration, assert that validation rejects it",
-			auth: "mode: trusted-proxy\noidcTenantAccess: {grants: [{groups: [team-a], namespaces: ['*']}]}",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {" + issuer + ", grants: [{groups: [team-a], namespaces: ['*']}]}",
 			want: "namespaces",
+		},
+		{
+			name: "Given a tenant grant without an issuer, when loading the configuration, assert that validation requires the token issuer",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {clientId: kagent, grants: [{groups: [team-a], namespaces: [team-a]}]}",
+			want: "issuer_url",
+		},
+		{
+			name: "Given a plain HTTP issuer, when loading the configuration, assert that validation rejects it",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {issuerUrl: 'http://id.example.com', clientId: kagent, grants: [{groups: [team-a], namespaces: [team-a]}]}",
+			want: "issuer_url",
+		},
+		{
+			name: "Given a tenant grant without a client ID, when loading the configuration, assert that validation requires the token audience",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {issuerUrl: https://id.example.com, grants: [{groups: [team-a], namespaces: [team-a]}]}",
+			want: "client_id",
+		},
+		{
+			name: "Given configuration writes limited to a group, when loading the configuration, assert that the configuration is valid",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {" + issuer + ", allowConfigurationWrites: true, configurationWriterGroups: [editors], grants: [{groups: [team-a], namespaces: [team-a]}]}",
+		},
+		{
+			name: "Given configuration managed as code, when writer groups are also configured, assert that validation rejects the contradiction",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {" + issuer + ", allowConfigurationWrites: false, configurationWriterGroups: [editors], grants: [{groups: [team-a], namespaces: [team-a]}]}",
+			want: "configurationWriterGroups requires allowConfigurationWrites",
+		},
+		{
+			name: "Given a tenant ID with uppercase letters, when loading the configuration, assert that validation rejects it",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {" + issuer + ", grants: [{tenant: Team-A, groups: [team-a], namespaces: [team-a]}]}",
+			want: "tenant",
 		},
 	}
 	for _, scenario := range scenarios {

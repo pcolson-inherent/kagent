@@ -16,12 +16,19 @@ describe("tenant configuration", () => {
     expect(configuredTenants).toThrow();
   });
 
-  it("rejects duplicate API paths after normalizing trailing slashes", () => {
+  it("lets tenants share the controller's API, so the tenant header selects one", () => {
+    const shared = { id: "team", name: "Team", groups: ["team-a"] };
     vi.stubGlobal("environmentVariables", {
-      TENANTS: JSON.stringify([team, { ...team, id: "other", apiBasePath: `${team.apiBasePath}/` }]),
+      TENANTS: JSON.stringify([shared, { ...shared, id: "other" }, { ...team, id: "gateway", apiBasePath: `${team.apiBasePath}/` }]),
     });
 
-    expect(configuredTenants).toThrow("Each tenant must have its own API path.");
+    expect(configuredTenants()).toEqual([shared, { ...shared, id: "other" }, { ...team, id: "gateway" }]);
+  });
+
+  it("rejects duplicate tenant IDs", () => {
+    vi.stubGlobal("environmentVariables", { TENANTS: JSON.stringify([team, { ...team, name: "Again" }]) });
+
+    expect(configuredTenants).toThrow("Tenant IDs must be unique.");
   });
 });
 

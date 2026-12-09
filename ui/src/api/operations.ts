@@ -53,6 +53,12 @@ import type {
   UpdatePromptTemplateRequest,
 } from "./domain/prompts";
 import type { NamespaceResponse } from "./domain/namespaces";
+
+/** What the controller lets the reader do with configuration resources. */
+export interface ConfigurationAccess {
+  /** True when configuration is managed as code and the UI must not offer to change it. */
+  readOnly: boolean;
+}
 import type {
   SubstrateActorPage,
   SubstrateSummary,
@@ -346,6 +352,8 @@ export interface OperationMap {
   "sandboxTemplates.list": { input: { namespace?: string }; output: SandboxTemplate[] };
 
   "namespaces.list": { input: NoInput; output: NamespaceResponse[] };
+  /** Whether the reader may create, update or delete configuration, or it is managed as code. */
+  "access.configuration": { input: NoInput; output: ConfigurationAccess };
   /**
    * Counts, and the two lists small enough to travel whole.
    *

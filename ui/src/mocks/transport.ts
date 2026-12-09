@@ -128,6 +128,7 @@ import type { PromptTemplateDetail } from "@/api/domain/prompts";
 import {
   SCENARIO_DELAY_MS,
   currentAuthScenario,
+  currentConfigurationReadOnly,
   currentScenario,
   type MockScenario,
 } from "./scenario";
@@ -1546,7 +1547,7 @@ on(SystemService.method.getCurrentUser, () => {
           groups: ["platform"],
         }
       : {};
-  return { claims };
+  return { claims, configurationReadOnly: currentConfigurationReadOnly() };
 });
 
 // ---------------------------------------------------------------------------

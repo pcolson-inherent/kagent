@@ -41,7 +41,13 @@ type Principal struct {
 	Claims         map[string]any // Authenticated provider attributes, such as JWT claims.
 	// OIDC is set only for a user credential authenticated through the trusted OIDC proxy.
 	OIDC bool
+	// Tenant is the client-selected tenant from TenantHeader. Authorizers may use
+	// it to narrow the caller's grants; it must never widen them.
+	Tenant string
 }
+
+// TenantHeader selects one OIDC tenant on a controller shared by several tenants.
+const TenantHeader = "X-Kagent-Tenant"
 
 type Session interface {
 	Principal() Principal
@@ -97,6 +103,12 @@ type Authorizer interface {
 type CollectionAuthorizer interface {
 	Authorizer
 	Scope(ctx context.Context, principal Principal, verb Verb, resourceType string) (authorization.AuthorizationScope, error)
+}
+
+// ConfigurationWriteGuard optionally keeps Kagent configuration read-only through
+// the API, so that it is managed as code. It applies before resource authorization.
+type ConfigurationWriteGuard interface {
+	CanWriteConfiguration(Principal) bool
 }
 
 // NamespaceVisibility optionally restricts the namespaces shown by system discovery.

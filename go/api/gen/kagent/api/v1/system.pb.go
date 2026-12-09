@@ -158,10 +158,13 @@ func (*GetCurrentUserRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetCurrentUserResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Claims        *structpb.Struct       `protobuf:"bytes,1,opt,name=claims,proto3" json:"claims,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Claims *structpb.Struct       `protobuf:"bytes,1,opt,name=claims,proto3" json:"claims,omitempty"`
+	// True when the caller cannot create, update or delete Kagent configuration
+	// through this API, because it is managed as code.
+	ConfigurationReadOnly bool `protobuf:"varint,2,opt,name=configuration_read_only,json=configurationReadOnly,proto3" json:"configuration_read_only,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *GetCurrentUserResponse) Reset() {
@@ -199,6 +202,13 @@ func (x *GetCurrentUserResponse) GetClaims() *structpb.Struct {
 		return x.Claims
 	}
 	return nil
+}
+
+func (x *GetCurrentUserResponse) GetConfigurationReadOnly() bool {
+	if x != nil {
+		return x.ConfigurationReadOnly
+	}
+	return false
 }
 
 type ListNamespacesRequest struct {
@@ -967,9 +977,10 @@ const file_kagent_api_v1_system_proto_rawDesc = "" +
 	"git_commit\x18\x02 \x01(\tR\tgitCommit\x12\x1d\n" +
 	"\n" +
 	"build_date\x18\x03 \x01(\tR\tbuildDate\"\x17\n" +
-	"\x15GetCurrentUserRequest\"I\n" +
+	"\x15GetCurrentUserRequest\"\x81\x01\n" +
 	"\x16GetCurrentUserResponse\x12/\n" +
-	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06claims\"\x17\n" +
+	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06claims\x126\n" +
+	"\x17configuration_read_only\x18\x02 \x01(\bR\x15configurationReadOnly\"\x17\n" +
 	"\x15ListNamespacesRequest\"7\n" +
 	"\tNamespace\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +

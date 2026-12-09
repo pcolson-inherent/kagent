@@ -26,6 +26,7 @@ import {
 } from "@/api";
 import { backLinkState } from "@/router/backLink";
 import { buildPath, harnessesTab, paths } from "@/router/routes";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -119,19 +120,21 @@ export function HarnessDetailsPage() {
                   await navigate(harnessesTab);
                 }}
               />
-              <Link to={copyPath(paths.harnessNew, { namespace, name })}>
-                <Button icon={<Copy size={14} />} data-testid="harness-copy">
-                  New harness from this
+              <ConfigurationWrite>
+                <Link to={copyPath(paths.harnessNew, { namespace, name })}>
+                  <Button icon={<Copy size={14} />} data-testid="harness-copy">
+                    New harness from this
+                  </Button>
+                </Link>
+                <Button
+                  type="primary"
+                  icon={<Pencil size={14} />}
+                  data-testid="harness-edit"
+                  onClick={() => navigate(buildPath(paths.harnessEdit, { namespace, name }), { state: here })}
+                >
+                  Edit
                 </Button>
-              </Link>
-              <Button
-                type="primary"
-                icon={<Pencil size={14} />}
-                data-testid="harness-edit"
-                onClick={() => navigate(buildPath(paths.harnessEdit, { namespace, name }), { state: here })}
-              >
-                Edit
-              </Button>
+              </ConfigurationWrite>
             </>
           ) : null}
           <RefreshButton onRefresh={harnesses.refresh} what="Harness" loading={harnesses.isLoading} disabled={missing} iconOnly />

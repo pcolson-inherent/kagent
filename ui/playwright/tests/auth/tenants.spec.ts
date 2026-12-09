@@ -1,8 +1,9 @@
 import { expect, test } from "../../fixtures/test";
 
 const tenants = [
-  { id: "team-a", name: "Team A", groups: ["platform"], apiBasePath: "/backends/team-a/api" },
-  { id: "team-b", name: "Team B", groups: ["platform"], apiBasePath: "/backends/team-b/api" },
+  // Two tenants on one shared controller, told apart by the tenant header.
+  { id: "team-a", name: "Team A", groups: ["platform"] },
+  { id: "team-b", name: "Team B", groups: ["platform"] },
   { id: "finance", name: "Finance", groups: ["finance"], apiBasePath: "/backends/finance/api" },
 ];
 
@@ -49,10 +50,25 @@ test.describe("auth tenants", () => {
     await expect(page.getByTestId("agents-table")).toHaveCount(0);
   });
 
-  test("withholds the workspace until the proxy verifies a session", async ({ page }) => {
+  test("withholds every tenant from a reader without a signed-in session", async ({ page }) => {
+    // Mock mode has no proxy to require a sign-in from, so the tenant groups alone decide.
     await page.goto("/tenants/team-a/agents");
-    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-    await expect(page.getByText("Unable to verify your sign-in session.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose a tenant" })).toBeVisible();
+    await expect(page.getByText("Your account has no assigned tenants.", { exact: false })).toBeVisible();
     await expect(page.getByTestId("agents-table")).toHaveCount(0);
+  });
+});
+
+test.describe("auth required in mock mode", () => {
+  test("opens the workspace even when the deployment requires SSO", async ({ page }) => {
+    await page.route("**/env-config.js", (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: `window.environmentVariables = ${JSON.stringify({ SSO_REQUIRED: "true" })};`,
+      }),
+    );
+    await page.goto("/agents");
+    await expect(page.getByTestId("agents-table")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 });

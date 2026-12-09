@@ -34,6 +34,8 @@ var forwardedMetadataKeys = map[string]string{
 	"x-user-id":     "X-User-Id",
 	"x-agent-name":  "X-Agent-Name",
 	"x-share-token": "X-Share-Token",
+	// Narrows OIDC tenant grants; see auth.TenantHeader.
+	"x-kagent-tenant": auth.TenantHeader,
 }
 
 func authenticationUnaryInterceptor(authenticator auth.AuthProvider, shareStore sessionsvc.ShareStore, policies MethodPolicies, identity *agentidentity.Service, bootstrapService *bootstrap.Service) grpc.UnaryServerInterceptor {

@@ -174,3 +174,28 @@ function rememberAuth(scenario: AuthScenario): void {
 function isAuthScenario(value: string | null): value is AuthScenario {
   return value !== null && (AUTH_SCENARIOS as readonly string[]).includes(value);
 }
+
+/**
+ * Whether the mock controller reports configuration as managed as code.
+ *
+ * `?configuration=read-only` drives the state a deployment reaches with
+ * `allowConfigurationWrites: false`, or with writer groups the reader is not in.
+ * Remembered for the tab, like the auth scenario, because the app navigates
+ * without carrying the query string.
+ */
+export const CONFIGURATION_ACCESS_PARAM = "configuration";
+
+const CONFIGURATION_ACCESS_STORAGE_KEY = "kagent.mockConfigurationAccess";
+
+export function currentConfigurationReadOnly(): boolean {
+  if (typeof window === "undefined") return false;
+
+  const fromUrl = new URLSearchParams(window.location.search).get(CONFIGURATION_ACCESS_PARAM);
+  try {
+    if (fromUrl === "read-only") window.sessionStorage.setItem(CONFIGURATION_ACCESS_STORAGE_KEY, fromUrl);
+    if (fromUrl === "read-write") window.sessionStorage.removeItem(CONFIGURATION_ACCESS_STORAGE_KEY);
+    return window.sessionStorage.getItem(CONFIGURATION_ACCESS_STORAGE_KEY) === "read-only";
+  } catch {
+    return fromUrl === "read-only";
+  }
+}

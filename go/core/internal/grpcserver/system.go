@@ -43,7 +43,10 @@ func (s *systemServer) GetCurrentUser(ctx context.Context, _ *apiv1.GetCurrentUs
 	if err != nil {
 		return nil, serviceerrors.NewInternal("Failed to encode current user claims", err)
 	}
-	return &apiv1.GetCurrentUserResponse{Claims: encodedClaims}, nil
+	return &apiv1.GetCurrentUserResponse{
+		Claims:                encodedClaims,
+		ConfigurationReadOnly: s.service.ConfigurationReadOnly(ctx),
+	}, nil
 }
 
 func (s *systemServer) ListNamespaces(ctx context.Context, _ *apiv1.ListNamespacesRequest) (*apiv1.ListNamespacesResponse, error) {

@@ -81,3 +81,99 @@ func TestOIDCTenantAccess(t *testing.T) {
 		})
 	}
 }
+
+func TestOIDCTenantSelection(t *testing.T) {
+	team := "team"
+	billing := "billing"
+	policy := tenantauth.New(&configv1.OIDCTenantAccess{
+		AdminGroups: []string{"platform"},
+		Grants: []*configv1.OIDCTenantNamespaceGrant{
+			{Tenant: &team, Groups: []string{"dev"}, Namespaces: []string{"team-a"}},
+			{Tenant: &team, Groups: []string{"ops"}, Namespaces: []string{"team-ops"}},
+			{Tenant: &billing, Groups: []string{"dev", "finance"}, Namespaces: []string{"billing"}},
+			{Groups: []string{"dev"}, Namespaces: []string{"sandbox"}},
+		},
+	})
+	member := func(tenant string, groups ...any) auth.Principal {
+		return auth.Principal{OIDC: true, Tenant: tenant, Claims: map[string]any{"groups": groups}}
+	}
+
+	scenarios := []struct {
+		name      string
+		principal auth.Principal
+		want      []string
+	}{
+		{
+			name:      "Given a member of two tenants, when they select no tenant, assert that they see every granted namespace",
+			principal: member("", "dev"),
+			want:      []string{"billing", "sandbox", "team-a"},
+		},
+		{
+			name:      "Given a member of two tenants, when they select one tenant, assert that they see only their namespaces in it",
+			principal: member("team", "dev"),
+			want:      []string{"team-a"},
+		},
+		{
+			name:      "Given an administrator, when they select a tenant, assert that they see all of its namespaces",
+			principal: member("team", "platform"),
+			want:      []string{"team-a", "team-ops"},
+		},
+		{
+			name:      "Given a member, when they select a tenant without one of their groups, assert that they see no namespace",
+			principal: member("team", "finance"),
+			want:      []string{},
+		},
+		{
+			name:      "Given a member, when they select an unknown tenant, assert that they see no namespace",
+			principal: member("finance", "finance"),
+			want:      []string{},
+		},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			namespaces, restricted := policy.VisibleNamespaces(scenario.principal)
+			require.True(t, restricted)
+			require.Equal(t, scenario.want, namespaces)
+		})
+	}
+
+	t.Run("Given a member of two tenants, when they update a resource in the other tenant while one is selected, assert that the update is denied", func(t *testing.T) {
+		resource := auth.Resource{Type: "Agent", Namespace: "billing", Name: "agent"}
+		require.Error(t, policy.Check(t.Context(), member("team", "dev"), auth.VerbUpdate, resource))
+		require.NoError(t, policy.Check(t.Context(), member("billing", "dev"), auth.VerbUpdate, resource))
+	})
+}
+
+func TestOIDCConfigurationWrites(t *testing.T) {
+	disabled, enabled := false, true
+	developer := auth.Principal{OIDC: true, Claims: map[string]any{"groups": []any{"dev"}}}
+	editor := auth.Principal{OIDC: true, Claims: map[string]any{"groups": []any{"dev", "editors"}}}
+	admin := auth.Principal{OIDC: true, Claims: map[string]any{"groups": []any{"platform"}}}
+	policy := func(allow *bool, writers ...string) *tenantauth.Authorizer {
+		return tenantauth.New(&configv1.OIDCTenantAccess{
+			AdminGroups:               []string{"platform"},
+			AllowConfigurationWrites:  allow,
+			ConfigurationWriterGroups: writers,
+			Grants:                    []*configv1.OIDCTenantNamespaceGrant{{Groups: []string{"dev"}, Namespaces: []string{"team-a"}}},
+		})
+	}
+
+	scenarios := []struct {
+		name       string
+		authorizer *tenantauth.Authorizer
+		principal  auth.Principal
+		want       bool
+	}{
+		{name: "Given no write setting, when a member asks to write configuration, assert that writes are allowed", authorizer: policy(nil), principal: developer, want: true},
+		{name: "Given writes enabled for everyone, when a member asks to write configuration, assert that writes are allowed", authorizer: policy(&enabled), principal: developer, want: true},
+		{name: "Given configuration managed as code, when an administrator asks to write configuration, assert that writes are denied", authorizer: policy(&disabled), principal: admin, want: false},
+		{name: "Given writes limited to a group, when one of its members asks to write configuration, assert that writes are allowed", authorizer: policy(&enabled, "editors"), principal: editor, want: true},
+		{name: "Given writes limited to a group, when a member outside it asks to write configuration, assert that writes are denied", authorizer: policy(&enabled, "editors"), principal: developer, want: false},
+		{name: "Given writes limited to a group, when an administrator outside it asks to write configuration, assert that writes are denied", authorizer: policy(&enabled, "editors"), principal: admin, want: false},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			require.Equal(t, scenario.want, scenario.authorizer.CanWriteConfiguration(scenario.principal))
+		})
+	}
+}

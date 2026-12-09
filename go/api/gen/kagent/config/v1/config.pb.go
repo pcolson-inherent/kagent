@@ -914,14 +914,26 @@ func (x *AuthenticationConfig) GetOidcTenantAccess() *OIDCTenantAccess {
 }
 
 // OIDCTenantAccess maps groups in a verified OIDC credential to namespaces.
+// The controller verifies the forwarded ID token's signature, issuer, audience
+// and expiry before it reads the groups claim.
 type OIDCTenantAccess struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Defaults to the groups claim when unset.
-	GroupsClaim   string                      `protobuf:"bytes,1,opt,name=groups_claim,json=groupsClaim,proto3" json:"groups_claim,omitempty"`
-	AdminGroups   []string                    `protobuf:"bytes,2,rep,name=admin_groups,json=adminGroups,proto3" json:"admin_groups,omitempty"`
-	Grants        []*OIDCTenantNamespaceGrant `protobuf:"bytes,3,rep,name=grants,proto3" json:"grants,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GroupsClaim string                      `protobuf:"bytes,1,opt,name=groups_claim,json=groupsClaim,proto3" json:"groups_claim,omitempty"`
+	AdminGroups []string                    `protobuf:"bytes,2,rep,name=admin_groups,json=adminGroups,proto3" json:"admin_groups,omitempty"`
+	Grants      []*OIDCTenantNamespaceGrant `protobuf:"bytes,3,rep,name=grants,proto3" json:"grants,omitempty"`
+	// Issuer of the ID token that the trusted proxy forwards.
+	IssuerUrl string `protobuf:"bytes,4,opt,name=issuer_url,json=issuerUrl,proto3" json:"issuer_url,omitempty"`
+	// Audience of the forwarded ID token, usually the proxy's OIDC client ID.
+	ClientId string `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// Allows creating, updating and deleting Kagent configuration through the API
+	// and UI. Defaults to true. When false, manage it as code through Kubernetes.
+	AllowConfigurationWrites *bool `protobuf:"varint,6,opt,name=allow_configuration_writes,json=allowConfigurationWrites,proto3,oneof" json:"allow_configuration_writes,omitempty"`
+	// When set, only members of these groups may write configuration, within their
+	// granted namespaces. Administrator groups are not implied.
+	ConfigurationWriterGroups []string `protobuf:"bytes,7,rep,name=configuration_writer_groups,json=configurationWriterGroups,proto3" json:"configuration_writer_groups,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *OIDCTenantAccess) Reset() {
@@ -975,10 +987,41 @@ func (x *OIDCTenantAccess) GetGrants() []*OIDCTenantNamespaceGrant {
 	return nil
 }
 
+func (x *OIDCTenantAccess) GetIssuerUrl() string {
+	if x != nil {
+		return x.IssuerUrl
+	}
+	return ""
+}
+
+func (x *OIDCTenantAccess) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *OIDCTenantAccess) GetAllowConfigurationWrites() bool {
+	if x != nil && x.AllowConfigurationWrites != nil {
+		return *x.AllowConfigurationWrites
+	}
+	return false
+}
+
+func (x *OIDCTenantAccess) GetConfigurationWriterGroups() []string {
+	if x != nil {
+		return x.ConfigurationWriterGroups
+	}
+	return nil
+}
+
 type OIDCTenantNamespaceGrant struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Groups        []string               `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
-	Namespaces    []string               `protobuf:"bytes,2,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional tenant ID that a client selects with the X-Kagent-Tenant header.
+	// A request without the header receives the union of the caller's grants.
+	Tenant        *string  `protobuf:"bytes,3,opt,name=tenant,proto3,oneof" json:"tenant,omitempty"`
+	Groups        []string `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
+	Namespaces    []string `protobuf:"bytes,2,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1011,6 +1054,13 @@ func (x *OIDCTenantNamespaceGrant) ProtoReflect() protoreflect.Message {
 // Deprecated: Use OIDCTenantNamespaceGrant.ProtoReflect.Descriptor instead.
 func (*OIDCTenantNamespaceGrant) Descriptor() ([]byte, []int) {
 	return file_kagent_config_v1_config_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *OIDCTenantNamespaceGrant) GetTenant() string {
+	if x != nil && x.Tenant != nil {
+		return *x.Tenant
+	}
+	return ""
 }
 
 func (x *OIDCTenantNamespaceGrant) GetGroups() []string {
@@ -2391,16 +2441,25 @@ const file_kagent_config_v1_config_proto_rawDesc = "" +
 	"\x0fservice_account\x18\x03 \x01(\v2..kagent.config.v1.ServiceAccountAuthenticationR\x0eserviceAccount\x12P\n" +
 	"\x12oidc_tenant_access\x18\x04 \x01(\v2\".kagent.config.v1.OIDCTenantAccessR\x10oidcTenantAccess:\x9e\x01\xbaH\x9a\x01\x1a\x97\x01\n" +
 	"(authentication_config.oidc_tenant_access\x12,oidcTenantAccess requires mode trusted-proxy\x1a=!has(this.oidc_tenant_access) || this.mode == 'trusted-proxy'B\a\n" +
-	"\x05_mode\"\xb4\x01\n" +
+	"\x05_mode\"\xaf\x05\n" +
 	"\x10OIDCTenantAccess\x12!\n" +
 	"\fgroups_claim\x18\x01 \x01(\tR\vgroupsClaim\x12/\n" +
 	"\fadmin_groups\x18\x02 \x03(\tB\f\xbaH\t\x92\x01\x06\"\x04r\x02\x10\x01R\vadminGroups\x12L\n" +
-	"\x06grants\x18\x03 \x03(\v2*.kagent.config.v1.OIDCTenantNamespaceGrantB\b\xbaH\x05\x92\x01\x02\b\x01R\x06grants\"\x93\x01\n" +
-	"\x18OIDCTenantNamespaceGrant\x12&\n" +
+	"\x06grants\x18\x03 \x03(\v2*.kagent.config.v1.OIDCTenantNamespaceGrantB\b\xbaH\x05\x92\x01\x02\b\x01R\x06grants\x124\n" +
+	"\n" +
+	"issuer_url\x18\x04 \x01(\tB\x15\xbaH\x12\xc8\x01\x01r\r:\bhttps://\x88\x01\x01R\tissuerUrl\x12#\n" +
+	"\tclient_id\x18\x05 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\bclientId\x12A\n" +
+	"\x1aallow_configuration_writes\x18\x06 \x01(\bH\x00R\x18allowConfigurationWrites\x88\x01\x01\x12L\n" +
+	"\x1bconfiguration_writer_groups\x18\a \x03(\tB\f\xbaH\t\x92\x01\x06\"\x04r\x02\x10\x01R\x19configurationWriterGroups:\xed\x01\xbaH\xe9\x01\x1a\xe6\x01\n" +
+	".oidc_tenant_access.configuration_writer_groups\x12;configurationWriterGroups requires allowConfigurationWrites\x1aw!has(this.allow_configuration_writes) || this.allow_configuration_writes || size(this.configuration_writer_groups) == 0B\x1d\n" +
+	"\x1b_allow_configuration_writes\"\xdc\x01\n" +
+	"\x18OIDCTenantNamespaceGrant\x12<\n" +
+	"\x06tenant\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[a-z0-9]+(-[a-z0-9]+)*$H\x00R\x06tenant\x88\x01\x01\x12&\n" +
 	"\x06groups\x18\x01 \x03(\tB\x0e\xbaH\v\x92\x01\b\b\x01\"\x04r\x02\x10\x01R\x06groups\x12O\n" +
 	"\n" +
 	"namespaces\x18\x02 \x03(\tB/\xbaH,\x92\x01)\b\x01\"%r#\x18?2\x1f^[a-z0-9]([-a-z0-9]*[a-z0-9])?$R\n" +
-	"namespaces\"E\n" +
+	"namespacesB\t\n" +
+	"\a_tenant\"E\n" +
 	"\x1cServiceAccountAuthentication\x12%\n" +
 	"\tauthority\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tauthority\"\xc7\x03\n" +
 	"\x0eDatabaseConfig\x12;\n" +
@@ -2679,6 +2738,8 @@ func file_kagent_config_v1_config_proto_init() {
 	file_kagent_config_v1_config_proto_msgTypes[9].OneofWrappers = []any{}
 	file_kagent_config_v1_config_proto_msgTypes[10].OneofWrappers = []any{}
 	file_kagent_config_v1_config_proto_msgTypes[11].OneofWrappers = []any{}
+	file_kagent_config_v1_config_proto_msgTypes[12].OneofWrappers = []any{}
+	file_kagent_config_v1_config_proto_msgTypes[13].OneofWrappers = []any{}
 	file_kagent_config_v1_config_proto_msgTypes[15].OneofWrappers = []any{}
 	file_kagent_config_v1_config_proto_msgTypes[17].OneofWrappers = []any{}
 	file_kagent_config_v1_config_proto_msgTypes[18].OneofWrappers = []any{}

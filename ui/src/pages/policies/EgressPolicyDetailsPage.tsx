@@ -26,6 +26,7 @@ import {
   type EgressPolicyUser,
 } from "@/api";
 import { buildPath, egressPoliciesTab, paths } from "@/router/routes";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -157,16 +158,18 @@ export function EgressPolicyDetailsPage() {
                   await navigate(egressPoliciesTab);
                 }}
               />
-              <Link to={copyPath(paths.egressPolicyNew, { namespace, name })}>
-                <Button icon={<Copy size={14} />} data-testid="egress-policy-copy">
-                  New {egressCopy.kind} from this
-                </Button>
-              </Link>
-              <Link to={buildPath(paths.egressPolicyEdit, { namespace, name })}>
-                <Button type="primary" icon={<Pencil size={14} />} data-testid="egress-policy-edit">
-                  {egressCopy.details.edit}
-                </Button>
-              </Link>
+              <ConfigurationWrite>
+                <Link to={copyPath(paths.egressPolicyNew, { namespace, name })}>
+                  <Button icon={<Copy size={14} />} data-testid="egress-policy-copy">
+                    New {egressCopy.kind} from this
+                  </Button>
+                </Link>
+                <Link to={buildPath(paths.egressPolicyEdit, { namespace, name })}>
+                  <Button type="primary" icon={<Pencil size={14} />} data-testid="egress-policy-edit">
+                    {egressCopy.details.edit}
+                  </Button>
+                </Link>
+              </ConfigurationWrite>
             </>
           ) : null}
           <RefreshButton onRefresh={policy.refresh} what="Egress policy" loading={policy.isLoading} disabled={missing} iconOnly />

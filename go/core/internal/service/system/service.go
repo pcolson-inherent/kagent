@@ -77,6 +77,16 @@ func (s *Service) GetCurrentUser(ctx context.Context) (map[string]any, error) {
 	return map[string]any{"sub": principal.ID}, nil
 }
 
+// ConfigurationReadOnly reports whether the caller must manage Kagent configuration as code.
+func (s *Service) ConfigurationReadOnly(ctx context.Context) bool {
+	guard, ok := s.authorizer.(auth.ConfigurationWriteGuard)
+	if !ok {
+		return false
+	}
+	principal, err := authenticatedPrincipal(ctx)
+	return err == nil && !guard.CanWriteConfiguration(principal)
+}
+
 func (s *Service) ListNamespaces(ctx context.Context) ([]Namespace, error) {
 	if err := s.authorize(ctx, auth.VerbGet, auth.Resource{Type: "SystemNamespaces"}); err != nil {
 		return nil, err

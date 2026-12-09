@@ -10,7 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/stretchr/testify/require"
+
 	authimpl "github.com/kagent-dev/kagent/go/core/internal/httpserver/auth"
+	"github.com/kagent-dev/kagent/go/core/internal/oidctest"
 	pkgauth "github.com/kagent-dev/kagent/go/core/pkg/auth"
 )
 
@@ -318,4 +322,67 @@ func TestProxyRejectsMalformedJWTHeaders(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestProxyAuthenticatorVerifiesOIDCTokens(t *testing.T) {
+	issuer := oidctest.NewIssuer(t)
+	authenticator := authimpl.NewProxyAuthenticator("").WithTokenVerifier(authimpl.NewOIDCVerifier(issuer.URL, "kagent", issuer.Client()))
+	authenticate := func(token string, tenant ...string) (pkgauth.Session, error) {
+		headers := http.Header{"Authorization": {"Bearer " + token}}
+		for _, value := range tenant {
+			headers.Add(pkgauth.TenantHeader, value)
+		}
+		return authenticator.Authenticate(t.Context(), headers, url.Values{})
+	}
+
+	t.Run("Given a token signed by the configured issuer, when a caller selects a tenant, assert that the principal carries the verified groups and tenant", func(t *testing.T) {
+		session, err := authenticate(issuer.IDToken(t, "kagent", jwt.MapClaims{"sub": "alice", "groups": []string{"team-a"}}), "team-a")
+		require.NoError(t, err)
+		principal := session.Principal()
+		require.Equal(t, pkgauth.PrincipalID("trusted-proxy:"+issuer.URL, "alice"), principal.ID)
+		require.Equal(t, []any{"team-a"}, principal.Claims["groups"])
+		require.True(t, principal.OIDC)
+		require.Equal(t, "team-a", principal.Tenant)
+	})
+
+	scenarios := []struct {
+		name  string
+		token func(t *testing.T) string
+	}{
+		{
+			name: "Given a token signed with an unpublished key, when a caller presents it, assert that authentication fails",
+			token: func(t *testing.T) string {
+				return issuer.ForgedIDToken(t, "kagent", jwt.MapClaims{"sub": "mallory", "groups": []string{"platform"}})
+			},
+		},
+		{
+			name: "Given a token issued for another client, when a caller presents it, assert that authentication fails",
+			token: func(t *testing.T) string {
+				return issuer.IDToken(t, "another-client", jwt.MapClaims{"sub": "alice"})
+			},
+		},
+		{
+			name: "Given an expired token, when a caller presents it, assert that authentication fails",
+			token: func(t *testing.T) string {
+				return issuer.IDToken(t, "kagent", jwt.MapClaims{"sub": "alice", "exp": time.Now().Add(-time.Minute).Unix()})
+			},
+		},
+		{
+			name: "Given an unsigned token with administrator claims, when a caller presents it, assert that authentication fails",
+			token: func(*testing.T) string {
+				return createTestJWT(map[string]any{"iss": issuer.URL, "aud": "kagent", "sub": "mallory", "groups": []any{"platform"}})
+			},
+		},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			_, err := authenticate(scenario.token(t))
+			require.ErrorIs(t, err, authimpl.ErrUnauthenticated)
+		})
+	}
+
+	t.Run("Given a valid token, when a caller sends two tenant headers, assert that authentication fails", func(t *testing.T) {
+		_, err := authenticate(issuer.IDToken(t, "kagent", jwt.MapClaims{"sub": "alice"}), "team-a", "team-b")
+		require.ErrorIs(t, err, authimpl.ErrUnauthenticated)
+	})
 }

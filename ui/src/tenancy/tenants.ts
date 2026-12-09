@@ -1,10 +1,12 @@
 import { env, withBasePath } from "@/env";
 
 export interface Tenant {
+  /** Sent as `X-Kagent-Tenant`; matches the `tenant` of the controller's OIDC grants. */
   id: string;
   name: string;
   groups: string[];
-  apiBasePath: string;
+  /** A separate API for this tenant. Unset, the tenant shares `API_BASE_URL`. */
+  apiBasePath?: string;
 }
 
 export const TENANTS_PATH = "/tenants";
@@ -36,18 +38,16 @@ export function configuredTenants(): Tenant[] {
   }
 
   if (!Array.isArray(value) || !value.every(isTenant)) {
-    throw new Error("Each tenant needs an id, a name, at least one OIDC group and an origin-relative API path.");
+    throw new Error("Each tenant needs an id, a name, at least one OIDC group and, if set, an origin-relative API path.");
   }
 
-  const tenants = value.map((tenant) => ({
-    ...tenant,
-    apiBasePath: tenant.apiBasePath.replace(/\/$/, ""),
-  }));
+  // Tenants may share an API path: the controller narrows each request to the
+  // tenant named in its `X-Kagent-Tenant` header.
+  const tenants = value.map((tenant) =>
+    tenant.apiBasePath === undefined ? tenant : { ...tenant, apiBasePath: tenant.apiBasePath.replace(/\/$/, "") },
+  );
   if (new Set(tenants.map((tenant) => tenant.id)).size !== tenants.length) {
     throw new Error("Tenant IDs must be unique.");
-  }
-  if (new Set(tenants.map((tenant) => tenant.apiBasePath)).size !== tenants.length) {
-    throw new Error("Each tenant must have its own API path.");
   }
   return tenants;
 }
@@ -60,6 +60,7 @@ function isTenant(value: unknown): value is Tenant {
     typeof name === "string" && name.trim() !== "" &&
     Array.isArray(groups) && groups.length > 0 &&
     groups.every((group: unknown) => typeof group === "string" && group.trim() !== "") &&
-    typeof apiBasePath === "string" && /^(?:\/[A-Za-z0-9_-][A-Za-z0-9._~-]*)+\/?$/.test(apiBasePath)
+    (apiBasePath === undefined ||
+      (typeof apiBasePath === "string" && /^(?:\/[A-Za-z0-9_-][A-Za-z0-9._~-]*)+\/?$/.test(apiBasePath)))
   );
 }

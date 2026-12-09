@@ -31,6 +31,12 @@ func (a *Authorizer) VisibleNamespaces(principal auth.Principal) ([]string, bool
 	return nil, false
 }
 
+// CanWriteConfiguration applies the user policy to every caller, including runtime actors.
+func (a *Authorizer) CanWriteConfiguration(principal auth.Principal) bool {
+	guard, ok := a.users.(auth.ConfigurationWriteGuard)
+	return !ok || guard.CanWriteConfiguration(principal)
+}
+
 func (a *Authorizer) Check(ctx context.Context, principal auth.Principal, verb auth.Verb, resource auth.Resource) error {
 	if principal.RuntimeBinding == nil {
 		return a.users.Check(ctx, principal, verb, resource)

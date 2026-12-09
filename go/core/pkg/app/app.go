@@ -182,7 +182,7 @@ func Run(ctx context.Context, input *configv1.ControllerConfig, opts Options) er
 			return fmt.Errorf("server.auth.oidcTenantAccess cannot be combined with a custom authorizer")
 		}
 		if opts.Authenticator == nil {
-			authenticator = authimpl.NewProxyAuthenticator(cfg.GetServer().GetAuth().GetUserIdClaim())
+			authenticator = authimpl.NewTrustedProxyAuthenticator(cfg.GetServer().GetAuth())
 		}
 		authorizer = tenantauth.New(policy)
 	}
@@ -486,7 +486,9 @@ func Run(ctx context.Context, input *configv1.ControllerConfig, opts Options) er
 	}
 	mux.Handle("/mcp", otelhttp.NewHandler(auth.AuthnMiddleware(authenticator)(mcpHandler), "/mcp"))
 	mux.Handle(a2agateway.HTTPPathPrefix, otelhttp.NewHandler(a2agateway.NewHTTPHandler(gateway, authenticator, store), a2agateway.HTTPPathPrefix))
+	configurationWrites, _ := authorizer.(auth.ConfigurationWriteGuard)
 	server, err := grpcserver.New(grpcserver.Config{
+		ConfigurationWrites:   configurationWrites,
 		MethodPolicies:        policies,
 		RegisterServices:      opts.GRPCServices,
 		BindAddress:           cfg.GetServer().GetBindAddress(),

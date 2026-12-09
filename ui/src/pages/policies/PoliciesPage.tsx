@@ -7,6 +7,7 @@ import { egressCopy } from "@/components/egress-policy-form/egressPolicyCopy";
 import { paths } from "@/router/routes";
 import { EgressPoliciesTab } from "./EgressPoliciesTab";
 import { PolicyConcepts } from "./PolicyConcepts";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 // region Helpers
 
@@ -27,11 +28,13 @@ export function PoliciesPage() {
       title={egressCopy.page.title}
       icon={ShieldCheck}
       actions={
-        <Link to={paths.egressPolicyNew}>
-          <Button type="primary" icon={<Plus size={14} />} data-testid="policies-new-egress">
-            {egressCopy.page.createButton}
-          </Button>
-        </Link>
+        <ConfigurationWrite>
+          <Link to={paths.egressPolicyNew}>
+            <Button type="primary" icon={<Plus size={14} />} data-testid="policies-new-egress">
+              {egressCopy.page.createButton}
+            </Button>
+          </Link>
+        </ConfigurationWrite>
       }
     >
       <PolicyConcepts />

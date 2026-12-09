@@ -35,6 +35,7 @@ import {
   paginationFor,
   sortOrderFor,
 } from "@/components/table/listTable";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -267,15 +268,17 @@ export function McpServersPage() {
       description="MCP servers agents can call. Expand a server to see its tools."
       actions={
         <Space size={8}>
-          <Link to={paths.mcpServerNew}>
-            <Button
-              type="primary"
-              icon={<Plus size={14} />}
-              data-testid="mcp-servers-new"
-            >
-              New MCP server
-            </Button>
-          </Link>
+          <ConfigurationWrite>
+            <Link to={paths.mcpServerNew}>
+              <Button
+                type="primary"
+                icon={<Plus size={14} />}
+                data-testid="mcp-servers-new"
+              >
+                New MCP server
+              </Button>
+            </Link>
+          </ConfigurationWrite>
           <RefreshButton
             onRefresh={refresh}
             what="MCP servers"

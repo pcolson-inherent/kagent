@@ -90,9 +90,13 @@ func TestHelmControllerConfig(t *testing.T) {
     auth:
       mode: trusted-proxy
       oidcTenantAccess:
+        issuerUrl: https://id.example.com/realms/agents
+        clientId: kagent
         adminGroups: [platform]
+        allowConfigurationWrites: false
         grants:
-          - groups: [team-a]
+          - tenant: team-a
+            groups: [team-a]
             namespaces: [workspace-a]
 `)
 		require.NoError(t, err)
@@ -101,6 +105,11 @@ func TestHelmControllerConfig(t *testing.T) {
 		require.Len(t, policy.GetGrants(), 1)
 		require.Equal(t, []string{"team-a"}, policy.GetGrants()[0].GetGroups())
 		require.Equal(t, []string{"workspace-a"}, policy.GetGrants()[0].GetNamespaces())
+		require.Equal(t, "team-a", policy.GetGrants()[0].GetTenant())
+		require.Equal(t, "https://id.example.com/realms/agents", policy.GetIssuerUrl())
+		require.Equal(t, "kagent", policy.GetClientId())
+		require.False(t, policy.GetAllowConfigurationWrites())
+		require.NotNil(t, policy.AllowConfigurationWrites)
 		require.NotEqual(t, checksum, tenantChecksum)
 	})
 	require.Equal(t, "kagent", base.Database.GetSchema())

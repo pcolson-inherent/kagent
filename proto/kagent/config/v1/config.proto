@@ -170,14 +170,41 @@ message AuthenticationConfig {
 }
 
 // OIDCTenantAccess maps groups in a verified OIDC credential to namespaces.
+// The controller verifies the forwarded ID token's signature, issuer, audience
+// and expiry before it reads the groups claim.
 message OIDCTenantAccess {
   // Defaults to the groups claim when unset.
   string groups_claim = 1;
   repeated string admin_groups = 2 [(buf.validate.field).repeated.items.string.min_len = 1];
   repeated OIDCTenantNamespaceGrant grants = 3 [(buf.validate.field).repeated.min_items = 1];
+  // Issuer of the ID token that the trusted proxy forwards.
+  string issuer_url = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      uri: true
+      prefix: "https://"
+    }
+  ];
+  // Audience of the forwarded ID token, usually the proxy's OIDC client ID.
+  string client_id = 5 [(buf.validate.field).required = true];
+  // Allows creating, updating and deleting Kagent configuration through the API
+  // and UI. Defaults to true. When false, manage it as code through Kubernetes.
+  optional bool allow_configuration_writes = 6;
+  // When set, only members of these groups may write configuration, within their
+  // granted namespaces. Administrator groups are not implied.
+  repeated string configuration_writer_groups = 7 [(buf.validate.field).repeated.items.string.min_len = 1];
+
+  option (buf.validate.message).cel = {
+    id: "oidc_tenant_access.configuration_writer_groups"
+    message: "configurationWriterGroups requires allowConfigurationWrites"
+    expression: "!has(this.allow_configuration_writes) || this.allow_configuration_writes || size(this.configuration_writer_groups) == 0"
+  };
 }
 
 message OIDCTenantNamespaceGrant {
+  // Optional tenant ID that a client selects with the X-Kagent-Tenant header.
+  // A request without the header receives the union of the caller's grants.
+  optional string tenant = 3 [(buf.validate.field).string.pattern = "^[a-z0-9]+(-[a-z0-9]+)*$"];
   repeated string groups = 1 [(buf.validate.field).repeated = {
     min_items: 1
     items: {string: {min_len: 1}}

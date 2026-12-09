@@ -113,8 +113,8 @@ Serve the session endpoint on the UI origin and return the user's identity and a
 `groups` array. Sign-out clears the proxy session and returns the user to `/login`.
 The upstream identity provider may retain its own session.
 
-Configure `ui.tenants` to give the UI multiple API backends. Each tenant is visible
-when at least one of its configured groups matches a group returned by the proxy.
+Configure `ui.tenants` to offer a tenant picker. Each tenant is visible when at
+least one of its configured groups matches a group returned by the proxy.
 
 ```yaml
 ui:
@@ -122,30 +122,36 @@ ui:
     - id: team-a
       name: Team A
       groups: [kagent-team-a]
-      apiBasePath: /backends/team-a/api
     - id: team-b
       name: Team B
       groups: [kagent-team-b]
-      apiBasePath: /backends/team-b/api
 ```
 
-For each `apiBasePath`, configure the public gateway to authenticate the request,
-enforce tenant access using the verified identity, and route gRPC-Web to that
-tenant's Kagent backend. For example, forward
-`/backends/team-a/api/<service>/<method>` as `/api/<service>/<method>` to Team A's
-backend. Kagent's controller authorizer or the gateway must enforce tenant access
-on every request. The browser's group check controls which tenants it displays.
+The UI sends the chosen tenant's `id` in the `X-Kagent-Tenant` header of every API
+call. A shared controller configured with `config.server.auth.oidcTenantAccess`
+then narrows each request to the grants with the same `tenant` ID, and the
+namespace picker shows only that tenant's namespaces.
+[Shared controller configuration](../docs/architecture/oidc-proxy-authentication.md#oidc-groups-on-a-shared-controller)
+
+A tenant can instead have its own backend with `apiBasePath`, an origin-relative
+path. Configure the public gateway to authenticate each request and route
+gRPC-Web on that path to the tenant's backend, for example forwarding
+`/backends/team-a/api/<service>/<method>` as `/api/<service>/<method>`. The
+controller or the gateway must enforce tenant access on every request. The
+browser's group check only controls which tenants it displays.
 
 Each tenant has a bookmarkable UI prefix such as `/tenants/team-a/`. Serve these
 paths through the UI's existing SPA fallback and authentication proxy. If the UI
-has a `ui.basePath`, it prefixes the tenant's UI URL. `apiBasePath` is always
-relative to the origin and includes any prefix needed by the gateway. Switching
-tenants opens the destination tenant's dashboard with a fresh application cache.
+has a `ui.basePath`, it prefixes the tenant's UI URL. Switching tenants opens the
+destination tenant's dashboard with a fresh application cache.
 
-A shared controller can enforce OIDC group grants for Kagent resources by
-namespace. Configure `config.server.auth.oidcTenantAccess` and point the UI at
-that controller's API. The namespace picker shows the namespaces the user's
-groups can access. [Shared controller configuration](../docs/architecture/oidc-proxy-authentication.md#oidc-groups-on-a-shared-controller)
+When the controller reports configuration as managed as code, the UI hides the
+create, copy, edit and delete actions for configuration resources, and a direct
+link to one of their forms explains where the change is made instead.
+
+In mock mode (`KAGENT_UI_ENABLE_MOCK`), the UI does not require an SSO session.
+`?auth=` chooses the mock session, and `?configuration=read-only` makes the mock
+controller report configuration as managed as code.
 
 ## Checks
 

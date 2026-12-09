@@ -261,6 +261,7 @@ const INPUTS = {
   "agentInstances.checkpoints.delete": { checkpointId: DISPOSABLE_CHECKPOINT.id },
 
   "namespaces.list": {},
+  "access.configuration": {},
   "substrate.summary": {},
   "substrate.workerPools": { namespace: "kagent" },
   "substrate.actors": {},

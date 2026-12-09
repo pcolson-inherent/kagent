@@ -59,6 +59,7 @@ import {
   sortOrderFor,
 } from "@/components/table/listTable";
 import { actionsColumnTitle } from "@/components/table/actionsColumnTitle";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text, Title } = Typography;
 
@@ -460,24 +461,26 @@ export function AgentPage() {
                     }}
                     description="Stops new conversations. Existing conversations keep their prepared revisions. Agent templates and harnesses are preserved."
                   />
-                  {/* A wide gap and a rule keep the destructive action away from the other two. */}
-                  <span
-                    aria-hidden
-                    css={{
-                      width: 1,
-                      height: 24,
-                      background: theme.color.borderStrong,
-                      marginInline: theme.space(3),
-                      // When the buttons wrap, a lone rule reads as a stray mark; the gap stays.
-                      "@media (max-width: 900px)": { background: "transparent" },
-                    }}
-                  />
-                  <Link to={copyPath(paths.agentNew, agent)}>
-                    <Button icon={<Copy size={14} />} data-testid="agent-copy">New agent from this</Button>
-                  </Link>
-                  <Link to={buildPath(paths.agentEdit, { namespace: agent.namespace, name: agent.name })}>
-                    <Button icon={<Pencil size={14} />} data-testid="agent-edit">Edit agent</Button>
-                  </Link>
+                  <ConfigurationWrite>
+                    {/* A wide gap and a rule keep the destructive action away from the other two. */}
+                    <span
+                      aria-hidden
+                      css={{
+                        width: 1,
+                        height: 24,
+                        background: theme.color.borderStrong,
+                        marginInline: theme.space(3),
+                        // When the buttons wrap, a lone rule reads as a stray mark; the gap stays.
+                        "@media (max-width: 900px)": { background: "transparent" },
+                      }}
+                    />
+                    <Link to={copyPath(paths.agentNew, agent)}>
+                      <Button icon={<Copy size={14} />} data-testid="agent-copy">New agent from this</Button>
+                    </Link>
+                    <Link to={buildPath(paths.agentEdit, { namespace: agent.namespace, name: agent.name })}>
+                      <Button icon={<Pencil size={14} />} data-testid="agent-edit">Edit agent</Button>
+                    </Link>
+                  </ConfigurationWrite>
                 </>
               ) : null}
               <Button
