@@ -48,6 +48,7 @@ import type {
 import type { EgressPolicy, EgressPolicyResource } from "./domain/egressPolicies";
 import type { SandboxTemplate } from "./domain/sandboxTemplates";
 import type {
+  ConfigurationAccess,
   SubstrateActorPageInput,
   SubstrateWorkerPageInput,
   SubstrateScopeInput,
@@ -107,6 +108,11 @@ export interface PromptsApi {
 
 export interface NamespacesApi {
   list(options?: ReadOptions): Promise<NamespaceResponse[]>;
+}
+
+export interface AccessApi {
+  /** Read through `GetCurrentUser`, which reports whether configuration is managed as code. */
+  configuration(options?: ReadOptions): Promise<ConfigurationAccess>;
 }
 
 export interface SubstrateApi {
@@ -290,6 +296,7 @@ export interface KagentApiClient {
   mcpServers: McpServersApi;
   prompts: PromptsApi;
   namespaces: NamespacesApi;
+  access: AccessApi;
   substrate: SubstrateApi;
   agentInstances: AgentInstancesApi;
   agentBuildingBlocks: AgentBuildingBlocksApi;
@@ -332,6 +339,10 @@ export function createApiClient(): KagentApiClient {
 
     namespaces: {
       list: (options) => invoke("namespaces.list", {}, options),
+    },
+
+    access: {
+      configuration: (options) => invoke("access.configuration", {}, options),
     },
 
     substrate: {

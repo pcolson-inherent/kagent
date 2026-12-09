@@ -25,6 +25,7 @@ import {
   paginationFor,
   sortOrderFor,
 } from "@/components/table/listTable";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -179,11 +180,13 @@ export function PromptsPage() {
       }
       actions={
         <Space size={8}>
-          <Link to={paths.promptNew}>
-            <Button type="primary" icon={<Plus size={14} />} data-testid="prompts-new">
-              New prompt library
-            </Button>
-          </Link>
+          <ConfigurationWrite>
+            <Link to={paths.promptNew}>
+              <Button type="primary" icon={<Plus size={14} />} data-testid="prompts-new">
+                New prompt library
+              </Button>
+            </Link>
+          </ConfigurationWrite>
           <RefreshButton onRefresh={refresh} what="Prompt libraries" loading={isLoading} iconOnly />
         </Space>
       }

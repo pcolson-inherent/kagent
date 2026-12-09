@@ -90,7 +90,7 @@ func run(path string, check bool, level string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	authenticator, err := controllerAuthenticator(cfg.GetServer().GetAuth().GetMode(), cfg.GetServer().GetAuth().GetUserIdClaim())
+	authenticator, err := controllerAuthenticator(cfg.GetServer().GetAuth())
 	if err != nil {
 		return err
 	}
@@ -104,14 +104,14 @@ func run(path string, check bool, level string) error {
 	return nil
 }
 
-func controllerAuthenticator(mode, userIDClaim string) (auth.AuthProvider, error) {
-	switch mode {
+func controllerAuthenticator(config *configv1.AuthenticationConfig) (auth.AuthProvider, error) {
+	switch config.GetMode() {
 	case "insecure":
 		return &authimpl.InsecureAuthenticator{}, nil
 	case "trusted-proxy":
-		return authimpl.NewProxyAuthenticator(userIDClaim), nil
+		return authimpl.NewTrustedProxyAuthenticator(config), nil
 	default:
-		return nil, fmt.Errorf("unsupported server.auth.mode %q", mode)
+		return nil, fmt.Errorf("unsupported server.auth.mode %q", config.GetMode())
 	}
 }
 

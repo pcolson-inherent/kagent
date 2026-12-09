@@ -11,6 +11,7 @@ import { AgentTemplatesTab } from "@/pages/AgentTemplatesPage";
 import { AgentConcepts } from "./AgentConcepts";
 import { HarnessesTab } from "./HarnessesTab";
 import { CREATE_OPTIONS } from "./createOptions";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const TABS = ["agents", "templates", "harnesses"] as const;
 
@@ -68,14 +69,16 @@ export function AgentsLandingPage() {
           {/* The point the agents list has always offered, kept where the controls
               now are rather than left behind in the tab they moved out of. */}
           <ExtensionSlot id="app_agents_agentsList_pageHeader_actions" />
-          <Button
-            type="primary"
-            icon={<Plus size={14} />}
-            data-testid="agents-create"
-            onClick={() => setCreating(true)}
-          >
-            New
-          </Button>
+          <ConfigurationWrite>
+            <Button
+              type="primary"
+              icon={<Plus size={14} />}
+              data-testid="agents-create"
+              onClick={() => setCreating(true)}
+            >
+              New
+            </Button>
+          </ConfigurationWrite>
         </Space>
       }
     >

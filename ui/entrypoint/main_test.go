@@ -126,6 +126,31 @@ func TestBuiltinSkills(t *testing.T) {
 	}
 }
 
+func TestSSOAndTenantSettings(t *testing.T) {
+	tenants := `[{"id":"team-a","name":"Team A","groups":["team-a"],"apiBasePath":"/backends/team-a/api"}]`
+	config, _ := render([]string{
+		"KAGENT_UI_SSO_REQUIRED=true",
+		"KAGENT_UI_SSO_USERINFO_PATH=/sso/userinfo",
+		"KAGENT_UI_SSO_SIGN_OUT_PATH=/sso/logout",
+		"KAGENT_UI_TENANTS=" + tenants,
+	})
+	body := strings.TrimSuffix(strings.TrimPrefix(config, "window.environmentVariables = "), ";\n")
+	var got map[string]string
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatalf("env-config.js is not a JSON object: %v", err)
+	}
+	for key, want := range map[string]string{
+		"SSO_REQUIRED":      "true",
+		"SSO_USERINFO_PATH": "/sso/userinfo",
+		"SSO_SIGN_OUT_PATH": "/sso/logout",
+		"TENANTS":           tenants,
+	} {
+		if got[key] != want {
+			t.Errorf("%s = %q, want %q", key, got[key], want)
+		}
+	}
+}
+
 func TestExtensionValues(t *testing.T) {
 	scenarios := []struct {
 		name    string

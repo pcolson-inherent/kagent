@@ -1,5 +1,6 @@
 import { Button } from "antd";
 import { Trash2 } from "lucide-react";
+import { isConfigurationKind, useConfigurationWritable } from "@/auth/configurationAccess";
 import { DeleteModal, useDeleteConfirm, useModalState, type DeleteConfirmProps } from "./DeleteConfirmModal";
 
 /**
@@ -44,6 +45,9 @@ export function DeleteResourceButton({
   const { kind, name } = target;
   const deletion = useDeleteConfirm(target);
   const { isDeleting, setForce } = deletion;
+  // Configuration managed as code is deleted through Kubernetes, not here.
+  const writable = useConfigurationWritable();
+  if (isConfigurationKind(kind) && !writable) return null;
   const button = (
     <Button
       // `default` gives it the border; `danger` keeps it red either way, so the

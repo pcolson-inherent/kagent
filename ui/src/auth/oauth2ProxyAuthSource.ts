@@ -1,9 +1,6 @@
-import { withBasePath } from "@/env";
+import { env, withBasePath } from "@/env";
 import { UNSECURED } from "./types";
 import type { AuthResult, AuthSource, AuthUser } from "./types";
-
-/** oauth2-proxy's userinfo endpoint, relative to the app's own origin. */
-const DEFAULT_USERINFO_PATH = "/oauth2/userinfo";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -112,7 +109,7 @@ export interface OAuth2ProxyAuthSourceOptions {
 export function createOAuth2ProxyAuthSource(
   options: OAuth2ProxyAuthSourceOptions = {},
 ): AuthSource {
-  const path = options.userInfoPath ?? withBasePath(DEFAULT_USERINFO_PATH);
+  const path = options.userInfoPath ?? withBasePath(env("SSO_USERINFO_PATH"));
   const doFetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
 
   return {
@@ -120,7 +117,7 @@ export function createOAuth2ProxyAuthSource(
     async resolve(signal) {
       try {
         const response = await doFetch(path, {
-          signal,
+          signal: signal ?? AbortSignal.timeout(10_000),
           cache: "no-store",
           // Deliberately no `Accept: application/json`. oauth2-proxy answers
           // with JSON regardless, and asking for it changes what a server

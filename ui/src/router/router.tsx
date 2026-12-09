@@ -8,6 +8,7 @@ import { coreNavItems } from "@/components/Structure/navItems";
 import { env } from "@/env";
 import { paths } from "./routes";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
+import { ConfigurationFormRoute } from "@/auth/configurationAccess";
 import { AgentPageOrChatRedirect } from "./AgentPageOrChatRedirect";
 import type { AppExtensionConfig } from "@/appExtensions";
 import {
@@ -67,21 +68,21 @@ const coreLayoutRoutes: (RouteObject & { key: string })[] = [
   // Before the two-segment agent routes: `unmapped` is a literal where they expect a
   // namespace, and the router takes the first match.
   { key: "agentsUnmapped", path: paths.agentsUnmapped, element: <UnmappedConversationsPage /> },
-  { key: "agentNew", path: paths.agentNew, element: <AgentFormPage /> },
+  { key: "agentNew", path: paths.agentNew, element: <ConfigurationFormRoute><AgentFormPage /></ConfigurationFormRoute> },
   { key: "agent", path: paths.agent, element: <AgentPageOrChatRedirect /> },
-  { key: "agentEdit", path: paths.agentEdit, element: <AgentFormPage /> },
+  { key: "agentEdit", path: paths.agentEdit, element: <ConfigurationFormRoute><AgentFormPage /></ConfigurationFormRoute> },
   { key: "agentNewConversation", path: paths.agentNewConversation, element: <AgentNewConversationPage /> },
   /* After the static `/agents/...` segments, which must win over this pattern. */
   { key: "agentDetail", path: paths.agentDetail, element: <AgentDetailsPage /> },
   { key: "agentConversation", path: paths.agentConversation, element: <AgentConversationPage /> },
-  { key: "harnessNew", path: paths.harnessNew, element: <HarnessNewPage /> },
-  { key: "harnessEdit", path: paths.harnessEdit, element: <HarnessEditPage /> },
+  { key: "harnessNew", path: paths.harnessNew, element: <ConfigurationFormRoute><HarnessNewPage /></ConfigurationFormRoute> },
+  { key: "harnessEdit", path: paths.harnessEdit, element: <ConfigurationFormRoute><HarnessEditPage /></ConfigurationFormRoute> },
   { key: "harness", path: paths.harness, element: <HarnessDetailsPage /> },
   { key: "agentTemplates", path: paths.agentTemplates, element: <Navigate to={`${paths.agents}?tab=templates`} replace /> },
   {
     key: "agentTemplateNew",
     path: paths.agentTemplateNew,
-    element: <AgentTemplateNewPage />,
+    element: <ConfigurationFormRoute><AgentTemplateNewPage /></ConfigurationFormRoute>,
   },
   /* After `agentTemplateNew`, whose single static segment must win over this. */
   {
@@ -90,20 +91,20 @@ const coreLayoutRoutes: (RouteObject & { key: string })[] = [
     element: <AgentTemplateDetailsPage />,
   },
   { key: "models", path: paths.models, element: <ModelsPage /> },
-  { key: "modelNew", path: paths.modelNew, element: <ModelNewPage /> },
+  { key: "modelNew", path: paths.modelNew, element: <ConfigurationFormRoute><ModelNewPage /></ConfigurationFormRoute> },
   { key: "modelDetail", path: paths.modelDetail, element: <ModelDetailsPage /> },
-  { key: "modelEdit", path: paths.modelEdit, element: <ModelEditPage /> },
+  { key: "modelEdit", path: paths.modelEdit, element: <ConfigurationFormRoute><ModelEditPage /></ConfigurationFormRoute> },
   { key: "mcpServers", path: paths.mcpServers, element: <McpServersPage /> },
-  { key: "mcpServerNew", path: paths.mcpServerNew, element: <McpServerNewPage /> },
+  { key: "mcpServerNew", path: paths.mcpServerNew, element: <ConfigurationFormRoute><McpServerNewPage /></ConfigurationFormRoute> },
   { key: "mcpServer", path: paths.mcpServer, element: <McpServerDetailsPage /> },
   { key: "policies", path: paths.policies, element: <PoliciesPage /> },
-  { key: "egressPolicyNew", path: paths.egressPolicyNew, element: <EgressPolicyNewPage /> },
+  { key: "egressPolicyNew", path: paths.egressPolicyNew, element: <ConfigurationFormRoute><EgressPolicyNewPage /></ConfigurationFormRoute> },
   { key: "egressPolicyDetail", path: paths.egressPolicyDetail, element: <EgressPolicyDetailsPage /> },
-  { key: "egressPolicyEdit", path: paths.egressPolicyEdit, element: <EgressPolicyEditPage /> },
+  { key: "egressPolicyEdit", path: paths.egressPolicyEdit, element: <ConfigurationFormRoute><EgressPolicyEditPage /></ConfigurationFormRoute> },
   { key: "prompts", path: paths.prompts, element: <PromptsPage /> },
-  { key: "promptNew", path: paths.promptNew, element: <PromptNewPage /> },
+  { key: "promptNew", path: paths.promptNew, element: <ConfigurationFormRoute><PromptNewPage /></ConfigurationFormRoute> },
   { key: "promptDetail", path: paths.promptDetail, element: <PromptDetailPage /> },
-  { key: "promptEdit", path: paths.promptEdit, element: <PromptEditPage /> },
+  { key: "promptEdit", path: paths.promptEdit, element: <ConfigurationFormRoute><PromptEditPage /></ConfigurationFormRoute> },
   { key: "scheduledRuns", path: paths.scheduledRuns, element: <ScheduledRunsPage /> },
   { key: "scheduledRunNew", path: paths.scheduledRunNew, element: <ScheduledRunNewPage /> },
   /* `/schedules/new` outranks this pattern on specificity, not on position, so the
@@ -136,7 +137,7 @@ export const coreRouteKeys: readonly string[] = coreLayoutRoutes.map((r) => r.ke
  * extensions' routes are one list, and the singular choices — which shell, which
  * nav overrides — are already reconciled by the time this sees them.
  */
-export function createAppRouter(extensions: readonly AppExtensionConfig[]) {
+export function createAppRouter(extensions: readonly AppExtensionConfig[], basename = env("BASE_PATH") || "/") {
   const contributedRoutes = extensionRoutes(extensions);
 
   // A contribution that declares `replaces` takes the named route's place, so
@@ -205,5 +206,5 @@ export function createAppRouter(extensions: readonly AppExtensionConfig[]) {
         },
       ],
     },
-  ], { basename: env("BASE_PATH") || "/" });
+  ], { basename });
 }

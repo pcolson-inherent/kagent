@@ -26,6 +26,7 @@ import {
 } from "@/api";
 import { backLinkState, type BackLinkState } from "@/router/backLink";
 import { buildPath, MCP_SERVER_KIND_PARAM, mcpServerTo, paths } from "@/router/routes";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -364,11 +365,13 @@ export function McpServerDetailsPage() {
                   await navigate(paths.mcpServers);
                 }}
               />
-              <Link to={copyPath(paths.mcpServerNew, { namespace, name })}>
-                <Button icon={<Copy size={14} />} data-testid="mcp-server-copy">
-                  New MCP server from this
-                </Button>
-              </Link>
+              <ConfigurationWrite>
+                <Link to={copyPath(paths.mcpServerNew, { namespace, name })}>
+                  <Button icon={<Copy size={14} />} data-testid="mcp-server-copy">
+                    New MCP server from this
+                  </Button>
+                </Link>
+              </ConfigurationWrite>
             </>
           ) : null}
           <RefreshButton onRefresh={servers.refresh} what="MCP server" loading={servers.isLoading} disabled={missing} iconOnly />

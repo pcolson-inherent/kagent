@@ -93,11 +93,65 @@ to have landed.
 | `KAGENT_UI_API_BASE_URL` | where the browser calls the API (default `/api`) |
 | `KAGENT_UI_ENABLE_MOCK` | `true` serves the whole API from in-browser fixtures |
 | `KAGENT_UI_SSO_REDIRECT_PATH` | where "Sign in with SSO" sends the browser |
+| `KAGENT_UI_SSO_REQUIRED` | `true` requires a proxy session before displaying the application |
+| `KAGENT_UI_SSO_USERINFO_PATH` | where the UI reads the proxy session (default `/oauth2/userinfo`) |
+| `KAGENT_UI_SSO_SIGN_OUT_PATH` | where the UI ends the proxy session (default `/oauth2/sign_out`) |
+| `KAGENT_UI_TENANTS` | JSON array of tenant definitions. Helm renders this from `ui.tenants`. |
 | `KAGENT_UI_STREAM_TIMEOUT_MS` | conversation stream inactivity timeout |
 
 `KAGENT_UI_ENABLE_MOCK` is a development setting. The release image deliberately ships no
 mock backend, so a built bundle logs a warning and uses the real API rather than
 entering a mode it cannot serve.
+
+### OIDC and tenants
+
+Use the chart's [OIDC proxy configuration](../docs/architecture/oidc-proxy-authentication.md)
+to connect your identity provider. The bundled oauth2-proxy automatically requires
+a browser session. For an external proxy, set `ui.auth.required: true` and configure
+`ui.auth.ssoRedirectPath`, `ui.auth.userInfoPath` and `ui.auth.signOutPath` as needed.
+Serve the session endpoint on the UI origin and return the user's identity and a
+`groups` array. Sign-out clears the proxy session and returns the user to `/login`.
+The upstream identity provider may retain its own session.
+
+Configure `ui.tenants` to offer a tenant picker. Each tenant is visible when at
+least one of its configured groups matches a group returned by the proxy.
+
+```yaml
+ui:
+  tenants:
+    - id: team-a
+      name: Team A
+      groups: [kagent-team-a]
+    - id: team-b
+      name: Team B
+      groups: [kagent-team-b]
+```
+
+The UI sends the chosen tenant's `id` in the `X-Kagent-Tenant` header of every API
+call. A shared controller configured with `config.server.auth.oidcTenantAccess`
+then narrows each request to the grants with the same `tenant` ID, and the
+namespace picker shows only that tenant's namespaces.
+[Shared controller configuration](../docs/architecture/oidc-proxy-authentication.md#oidc-groups-on-a-shared-controller)
+
+A tenant can instead have its own backend with `apiBasePath`, an origin-relative
+path. Configure the public gateway to authenticate each request and route
+gRPC-Web on that path to the tenant's backend, for example forwarding
+`/backends/team-a/api/<service>/<method>` as `/api/<service>/<method>`. The
+controller or the gateway must enforce tenant access on every request. The
+browser's group check only controls which tenants it displays.
+
+Each tenant has a bookmarkable UI prefix such as `/tenants/team-a/`. Serve these
+paths through the UI's existing SPA fallback and authentication proxy. If the UI
+has a `ui.basePath`, it prefixes the tenant's UI URL. Switching tenants opens the
+destination tenant's dashboard with a fresh application cache.
+
+When the controller reports configuration as managed as code, the UI hides the
+create, copy, edit and delete actions for configuration resources, and a direct
+link to one of their forms explains where the change is made instead.
+
+In mock mode (`KAGENT_UI_ENABLE_MOCK`), the UI does not require an SSO session.
+`?auth=` chooses the mock session, and `?configuration=read-only` makes the mock
+controller report configuration as managed as code.
 
 ## Checks
 

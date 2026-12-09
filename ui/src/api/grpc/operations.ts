@@ -29,8 +29,8 @@ import { ScheduledRunService } from "@/generated/kagent/api/v1/scheduled_runs_pb
  *
  * `ListProviderModels` (refresh one provider's catalogue),
  * `ListToolServerTypes`, the MCP-app RPCs
- * (`ListMCPAppTools`, `CallMCPAppTool`, `ReadMCPAppResource`), the
- * `SystemService`'s `GetVersion` and `GetCurrentUser` exist on the controller and
+ * (`ListMCPAppTools`, `CallMCPAppTool`, `ReadMCPAppResource`) and the
+ * `SystemService`'s `GetVersion` exist on the controller and
  * have no operation id, because
  * nothing in the app calls them yet. Adding one is a new id here, not a new path
  * anywhere else.
@@ -1427,6 +1427,7 @@ function substratePageResult(response: {
 
 const cluster: Pick<
   ApiOperations,
+  | "access.configuration"
   | "namespaces.list"
   | "substrate.summary"
   | "substrate.workerPools"
@@ -1441,6 +1442,13 @@ const cluster: Pick<
       ),
     );
     return list(response.workerPools).map(toWorkerPoolEntry);
+  },
+
+  "access.configuration": async (_input, options) => {
+    const response = await rpc("SystemService/GetCurrentUser", options.signal, () =>
+      serviceClient(SystemService).getCurrentUser({}, call("access.configuration", options)),
+    );
+    return { readOnly: response.configurationReadOnly };
   },
 
   "namespaces.list": async (_input, options) => {

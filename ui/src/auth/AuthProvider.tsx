@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AuthContext } from "./authContext";
+import { isLoginPath } from "./loginRedirect";
 import { createOAuth2ProxyAuthSource } from "./oauth2ProxyAuthSource";
 import {
   clearReauthenticationAttempt,
   startReauthentication,
 } from "./reauthenticate";
-import { UNSECURED } from "./types";
+import { SESSION_REJECTED_EVENT, UNSECURED } from "./types";
 import type { AuthResult, AuthSource } from "./types";
 
 interface AuthProviderProps {
@@ -27,11 +28,14 @@ export function AuthProvider({ source, children }: AuthProviderProps) {
   const [result, setResult] = useState<AuthResult>(UNSECURED);
   const [isResolving, setResolving] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
+  const resolving = useRef(true);
 
   // Flipped here rather than inside the effect: the effect's job is to start
   // the request, and re-entering the resolving state is something the caller
   // does, not something the render does.
   const refresh = useCallback(() => {
+    if (resolving.current) return;
+    resolving.current = true;
     setResolving(true);
     setReloadToken((n) => n + 1);
   }, []);
@@ -49,6 +53,7 @@ export function AuthProvider({ source, children }: AuthProviderProps) {
       // `resolve` never rejects, so there is no error branch to handle — an
       // unreachable source has already been reported as `unsecured`.
       if (!active) return;
+      resolving.current = false;
       setResult(next);
       setResolving(false);
     });
@@ -58,18 +63,22 @@ export function AuthProvider({ source, children }: AuthProviderProps) {
     };
   }, [authSource, reloadToken]);
 
-  // Re-run the sign-in when the proxy says the session has lapsed.
-  //
-  // `AuthStatus` has said the UI should do this since these types were written, and
-  // nothing did: the header offered "Session expired — sign in", which navigated to a
-  // page offering "Sign in with SSO". Two clicks to recover from something the reader did
-  // not do, where the UI this replaced recovered on its own.
-  //
-  // Only for `expired`, never for `unsecured` — there is no `/oauth2` endpoint in that
-  // state and redirecting would bounce the browser between the app and a 404. And only
-  // once: `startReauthentication` declines a second attempt inside its window, which
-  // leaves the manual buttons as the way out of a proxy that keeps handing back a token
-  // it will not refresh.
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener(SESSION_REJECTED_EVENT, refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener(SESSION_REJECTED_EVENT, refresh);
+    };
+  }, [refresh]);
+
+  // The login page waits for a click. A rejected session on a protected page
+  // can restart sign-in once within the redirect guard's window.
   useEffect(() => {
     if (isResolving) return;
 
@@ -78,7 +87,9 @@ export function AuthProvider({ source, children }: AuthProviderProps) {
       return;
     }
 
-    if (result.status === "expired") startReauthentication();
+    if (result.status === "expired" && !isLoginPath(window.location.pathname)) {
+      startReauthentication();
+    }
   }, [isResolving, result.status]);
 
   const value = useMemo(

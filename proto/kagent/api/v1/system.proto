@@ -35,6 +35,9 @@ message GetCurrentUserRequest {}
 
 message GetCurrentUserResponse {
   google.protobuf.Struct claims = 1;
+  // True when the caller cannot create, update or delete Kagent configuration
+  // through this API, because it is managed as code.
+  bool configuration_read_only = 2;
 }
 
 message ListNamespacesRequest {}

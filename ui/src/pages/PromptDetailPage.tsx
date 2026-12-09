@@ -13,6 +13,7 @@ import { DeleteResourceButton } from "@/components/table/DeleteResourceButton";
 import { copyPath } from "@/components/table/copyFrom";
 import { BackButton } from "@/components/common/BackButton";
 import { useGoBack } from "@/router/backLink";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -75,16 +76,18 @@ export function PromptDetailPage() {
                   await navigate(paths.prompts);
                 }}
               />
-              <Link to={copyPath(paths.promptNew, { namespace, name })}>
-                <Button icon={<Copy size={14} />} data-testid="prompt-copy">
-                  New prompt library from this
-                </Button>
-              </Link>
-              <Link to={buildPath(paths.promptEdit, { namespace, name })}>
-                <Button type="primary" icon={<Pencil size={14} />} data-testid="prompt-edit">
-                  Edit
-                </Button>
-              </Link>
+              <ConfigurationWrite>
+                <Link to={copyPath(paths.promptNew, { namespace, name })}>
+                  <Button icon={<Copy size={14} />} data-testid="prompt-copy">
+                    New prompt library from this
+                  </Button>
+                </Link>
+                <Link to={buildPath(paths.promptEdit, { namespace, name })}>
+                  <Button type="primary" icon={<Pencil size={14} />} data-testid="prompt-edit">
+                    Edit
+                  </Button>
+                </Link>
+              </ConfigurationWrite>
             </>
           ) : null}
           <RefreshButton

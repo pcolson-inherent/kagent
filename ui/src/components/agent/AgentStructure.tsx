@@ -20,6 +20,7 @@ import { ResourceLink } from "@/components/common/ResourceLink";
 import { resourceIcons } from "@/components/common/resourceIcons";
 import { buildPath, paths } from "@/router/routes";
 import { backLinkState } from "@/router/backLink";
+import { useConfigurationWritable } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -175,6 +176,7 @@ function TemplateParts({
   const subAgents = bindings.flatMap((binding) => (binding.subAgent ? [binding.subAgent] : []));
   const model = referenceLabel(spec.modelConfig, namespace);
   const location = useLocation();
+  const writable = useConfigurationWritable();
 
   return (
     <>
@@ -186,7 +188,7 @@ function TemplateParts({
           spec.modelConfig?.name ? (
             <ResourceLink
               mono
-              to={buildPath(paths.modelEdit, {
+              to={buildPath(writable ? paths.modelEdit : paths.modelDetail, {
                 namespace: spec.modelConfig.namespace || namespace,
                 name: spec.modelConfig.name,
               })}

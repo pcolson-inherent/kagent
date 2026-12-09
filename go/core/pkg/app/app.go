@@ -69,6 +69,7 @@ import (
 	"github.com/kagent-dev/kagent/go/core/internal/service/taskstore"
 	toolservice "github.com/kagent-dev/kagent/go/core/internal/service/tool"
 	"github.com/kagent-dev/kagent/go/core/internal/substrate"
+	"github.com/kagent-dev/kagent/go/core/internal/tenantauth"
 	"github.com/kagent-dev/kagent/go/core/internal/version"
 	"github.com/kagent-dev/kagent/go/core/pkg/auth"
 	"github.com/kagent-dev/kagent/go/core/pkg/config"
@@ -174,6 +175,16 @@ func Run(ctx context.Context, input *configv1.ControllerConfig, opts Options) er
 	config.DefaultController(cfg)
 	if err := config.Validate(cfg); err != nil {
 		return err
+	}
+	authenticator, authorizer := opts.resolve()
+	if policy := cfg.GetServer().GetAuth().GetOidcTenantAccess(); policy != nil {
+		if opts.Authorizer != nil {
+			return fmt.Errorf("server.auth.oidcTenantAccess cannot be combined with a custom authorizer")
+		}
+		if opts.Authenticator == nil {
+			authenticator = authimpl.NewTrustedProxyAuthenticator(cfg.GetServer().GetAuth())
+		}
+		authorizer = tenantauth.New(policy)
 	}
 	if err := config.Telemetry(cfg.GetRuntimeDefaults().GetTelemetry()).Validate(); err != nil {
 		return fmt.Errorf("runtimeDefaults: %w", err)
@@ -353,7 +364,6 @@ func Run(ctx context.Context, input *configv1.ControllerConfig, opts Options) er
 		return fmt.Errorf("set up RemoteMCPServer discovery: %w", err)
 	}
 
-	authenticator, authorizer := opts.resolve()
 	if machine := cfg.GetServer().GetAuth().GetServiceAccount(); machine != nil {
 		reviewer, err := typedauth.NewForConfig(kubeConfig)
 		if err != nil {
@@ -476,7 +486,9 @@ func Run(ctx context.Context, input *configv1.ControllerConfig, opts Options) er
 	}
 	mux.Handle("/mcp", otelhttp.NewHandler(auth.AuthnMiddleware(authenticator)(mcpHandler), "/mcp"))
 	mux.Handle(a2agateway.HTTPPathPrefix, otelhttp.NewHandler(a2agateway.NewHTTPHandler(gateway, authenticator, store), a2agateway.HTTPPathPrefix))
+	configurationWrites, _ := authorizer.(auth.ConfigurationWriteGuard)
 	server, err := grpcserver.New(grpcserver.Config{
+		ConfigurationWrites:   configurationWrites,
 		MethodPolicies:        policies,
 		RegisterServices:      opts.GRPCServices,
 		BindAddress:           cfg.GetServer().GetBindAddress(),

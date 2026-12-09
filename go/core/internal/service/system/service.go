@@ -77,11 +77,39 @@ func (s *Service) GetCurrentUser(ctx context.Context) (map[string]any, error) {
 	return map[string]any{"sub": principal.ID}, nil
 }
 
+// ConfigurationReadOnly reports whether the caller must manage Kagent configuration as code.
+func (s *Service) ConfigurationReadOnly(ctx context.Context) bool {
+	guard, ok := s.authorizer.(auth.ConfigurationWriteGuard)
+	if !ok {
+		return false
+	}
+	principal, err := authenticatedPrincipal(ctx)
+	return err == nil && !guard.CanWriteConfiguration(principal)
+}
+
 func (s *Service) ListNamespaces(ctx context.Context) ([]Namespace, error) {
 	if err := s.authorize(ctx, auth.VerbGet, auth.Resource{Type: "SystemNamespaces"}); err != nil {
 		return nil, err
 	}
-	if len(s.observedNamespaces) == 0 {
+	names := s.observedNamespaces
+	visibility, ok := s.authorizer.(auth.NamespaceVisibility)
+	if ok {
+		principal, err := authenticatedPrincipal(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if allowed, restricted := visibility.VisibleNamespaces(principal); restricted {
+			if len(names) == 0 {
+				names = allowed
+			} else {
+				names = slices.DeleteFunc(slices.Clone(names), func(name string) bool {
+					return !slices.Contains(allowed, name)
+				})
+			}
+			return s.listNamedNamespaces(ctx, names)
+		}
+	}
+	if len(names) == 0 {
 		namespaceList := &corev1.NamespaceList{}
 		if err := s.kubeClient.List(ctx, namespaceList); err != nil {
 			return nil, serviceerrors.NewInternal("Failed to list namespaces", err)
@@ -94,13 +122,16 @@ func (s *Service) ListNamespaces(ctx context.Context) ([]Namespace, error) {
 		sortNamespaces(namespaces)
 		return namespaces, nil
 	}
+	return s.listNamedNamespaces(ctx, names)
+}
 
-	namespaces := make([]Namespace, 0, len(s.observedNamespaces))
-	for _, observedNamespace := range s.observedNamespaces {
+func (s *Service) listNamedNamespaces(ctx context.Context, names []string) ([]Namespace, error) {
+	namespaces := make([]Namespace, 0, len(names))
+	for _, observedNamespace := range names {
 		namespace := &corev1.Namespace{}
 		if err := s.kubeClient.Get(ctx, client.ObjectKey{Name: observedNamespace}, namespace); err != nil {
 			if apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) {
-				namespaces = namespacesFromNames(s.observedNamespaces)
+				namespaces = namespacesFromNames(names)
 				break
 			}
 			if apierrors.IsNotFound(err) {

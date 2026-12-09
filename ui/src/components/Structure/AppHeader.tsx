@@ -1,11 +1,14 @@
-import { Button, Layout, Space, Tooltip, Typography } from "antd";
+import { Button, Layout, Select, Space, Tooltip, Typography } from "antd";
 import { useTheme } from "@emotion/react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { UserRound } from "lucide-react";
 import { KagentLogoWithText } from "@/components/branding/KagentLogo";
 import { paths } from "@/router/routes";
 import { ExtensionSlot, useExtensionBranding } from "@/appExtensions";
 import { useAuth } from "@/auth";
+import { reauthenticationUrl, ssoSignOutUrl } from "@/auth/reauthenticate";
+import { useTenant } from "@/tenancy/tenantContext";
+import { tenantBasePath } from "@/tenancy/tenants";
 import { NAV_INSET } from "./navItems";
 
 const { Text } = Typography;
@@ -39,7 +42,6 @@ const MARK_HALF_WIDTH = 15;
  */
 function CurrentUserBadge() {
   const theme = useTheme();
-  const navigate = useNavigate();
   const { status, user } = useAuth();
 
   if (status === "expired") {
@@ -47,7 +49,7 @@ function CurrentUserBadge() {
       <Button
         size="small"
         data-testid="header-reauth"
-        onClick={() => navigate(paths.login)}
+        href={reauthenticationUrl(window.location)}
       >
         Session expired — sign in
       </Button>
@@ -57,16 +59,19 @@ function CurrentUserBadge() {
   if (status !== "authenticated" || !user) return null;
 
   return (
-    <Tooltip title={user.email ?? user.id}>
-      <Space
-        size={6}
-        data-testid="header-user"
-        css={{ color: theme.color.navMuted, fontSize: 13, fontWeight: 500 }}
-      >
-        <UserRound size={14} />
-        <Text css={{ color: "inherit" }}>{user.displayName}</Text>
-      </Space>
-    </Tooltip>
+    <Space>
+      <Tooltip title={user.email ?? user.id}>
+        <Space
+          size={6}
+          data-testid="header-user"
+          css={{ color: theme.color.navMuted, fontSize: 13, fontWeight: 500 }}
+        >
+          <UserRound size={14} />
+          <Text css={{ color: "inherit" }}>{user.displayName}</Text>
+        </Space>
+      </Tooltip>
+      <Button size="small" type="text" href={ssoSignOutUrl()}>Sign out</Button>
+    </Space>
   );
 }
 
@@ -74,6 +79,7 @@ export function AppHeader() {
   const theme = useTheme();
   const branding = useExtensionBranding();
   const AppIcon = branding?.AppIcon;
+  const tenant = useTenant();
 
   return (
     <Header
@@ -140,6 +146,19 @@ export function AppHeader() {
             puts something that scopes the whole page — an active-cluster or
             active-tenant selector, for instance. */}
         <ExtensionSlot id="app_shell_appHeader_actions_leading" />
+        {tenant && (
+          <Select
+            aria-label="Tenant"
+            size="small"
+            virtual={false}
+            value={`${tenantBasePath(tenant.active)}/`}
+            options={tenant.available.map((entry) => ({
+              value: `${tenantBasePath(entry)}/`,
+              label: entry.name,
+            }))}
+            onChange={(path) => window.location.assign(path)}
+          />
+        )}
         <CurrentUserBadge />
       </Space>
     </Header>

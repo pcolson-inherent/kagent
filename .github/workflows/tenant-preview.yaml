@@ -1,0 +1,70 @@
+name: Publish tenant preview
+
+on:
+  push:
+    branches: [feat/oidc-tenant-access]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    if: github.event.repository.fork
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        run: echo "version=0.0.0-preview.g${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: version
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [controller, ui, golang-adk, claude-harness, codex-harness, sandbox-guest]
+    env:
+      DOCKER_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/publish-image
+        with:
+          image: ${{ matrix.image }}
+          version: ${{ needs.version.outputs.version }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  charts:
+    needs: [version, images]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      HELM_REPO: oci://ghcr.io/${{ github.repository_owner }}
+      RUNTIME_IMAGE_REPOSITORY: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Point preview deployments at this fork
+        run: |
+          yq -i '.controller.image.repository = (strenv(GITHUB_REPOSITORY) + "/controller") |
+                 .ui.image.repository = (strenv(GITHUB_REPOSITORY) + "/ui")' helm/kagent/values.yaml
+      - uses: ./.github/actions/publish-helm
+        with:
+          version: ${{ needs.version.outputs.version }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Show published chart references
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          for chart in kagent-crds kagent; do
+            echo "\`helm show chart oci://ghcr.io/$GITHUB_REPOSITORY/helm/$chart --version $VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+          done

@@ -49,6 +49,7 @@ import {
   useAgentsAcrossNamespaces,
 } from "@/api";
 import { agentRevisionCondition } from "./agentRevision";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text, Paragraph } = Typography;
 
@@ -357,25 +358,27 @@ export function AgentTemplateDetailsPage() {
                 outlined
                 description="Agents referencing this template cannot prepare new configuration until it is restored or replaced. Existing conversations and last successful revisions are retained."
               />
-              <Link to={copyPath(paths.agentTemplateNew, template.data)}>
-                <Button icon={<Copy size={14} />} data-testid="template-copy">
-                  New agent template from this
-                </Button>
-              </Link>
-              {isEditing ? (
-                <Button icon={<X size={14} />} onClick={stopEditing} data-testid="template-header-cancel">
-                  Cancel
-                </Button>
-              ) : (
-                <Button
-                  type="primary"
-                  icon={<Pencil size={14} />}
-                  onClick={() => setEditingRef(ref)}
-                  data-testid="template-edit"
-                >
-                  Edit
-                </Button>
-              )}
+              <ConfigurationWrite>
+                <Link to={copyPath(paths.agentTemplateNew, template.data)}>
+                  <Button icon={<Copy size={14} />} data-testid="template-copy">
+                    New agent template from this
+                  </Button>
+                </Link>
+                {isEditing ? (
+                  <Button icon={<X size={14} />} onClick={stopEditing} data-testid="template-header-cancel">
+                    Cancel
+                  </Button>
+                ) : (
+                  <Button
+                    type="primary"
+                    icon={<Pencil size={14} />}
+                    onClick={() => setEditingRef(ref)}
+                    data-testid="template-edit"
+                  >
+                    Edit
+                  </Button>
+                )}
+              </ConfigurationWrite>
             </>
           ) : null}
         </Space>

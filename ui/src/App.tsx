@@ -16,6 +16,15 @@ import { createAppRouter, reservedRoutePaths } from "./router/router";
 import { AppExtensionsProvider, ExtensionProviders } from "./appExtensions";
 import { extensionThemes, useAppExtensions } from "./appExtensions";
 import { activeAppExtensions } from "./appExtensions/activeExtensions";
+import { isMockMode } from "./api/config";
+import { useAuth } from "./auth";
+import { isLoginPath, loginDestination } from "./auth/loginRedirect";
+import { returnTo } from "./auth/reauthenticate";
+import { env, withBasePath } from "./env";
+import { LoginPanel } from "./pages/LoginPage";
+import { TenantContext } from "./tenancy/tenantContext";
+import { TenantPicker } from "./tenancy/TenantPicker";
+import { TENANTS_PATH, tenantBasePath, tenantsForGroups, type Tenant } from "./tenancy/tenants";
 // Side effect: registers the extensions' API overrides before the first
 // request, which can be issued during the first render.
 import "./appExtensions/installActiveExtensions";
@@ -33,11 +42,53 @@ const themes = extensionThemes(activeAppExtensions);
  * Builds the router from the install in context, once. Separate from `App` so
  * it sits inside `AppExtensionsProvider` and can read the contributed routes.
  */
-function AppRouter() {
+function AppRouter({ basename }: { basename?: string }) {
   const extensions = useAppExtensions();
-  const router = useMemo(() => createAppRouter(extensions), [extensions]);
+  const router = useMemo(() => createAppRouter(extensions, basename), [extensions, basename]);
 
   return <RouterProvider router={router} />;
+}
+
+interface AppProps {
+  tenants: readonly Tenant[];
+  tenant: Tenant | undefined;
+}
+
+function AppEntry({ tenants, tenant }: AppProps) {
+  const { status, user } = useAuth();
+  // Mock mode has no proxy to sign in to, so it overrides the SSO requirement.
+  const required = !isMockMode && (tenants.length > 0 || env("SSO_REQUIRED") === "true");
+  const location = window.location;
+  if (required && isLoginPath(location.pathname)) {
+    const destination = loginDestination(new URLSearchParams(location.search).get("rd"));
+    return <LoginPanel required destination={destination} />;
+  }
+  if (required && (status !== "authenticated" || !user)) {
+    return <LoginPanel required destination={returnTo(location)} />;
+  }
+
+  const available = tenantsForGroups(tenants, user?.groups ?? []);
+  if (tenants.length > 0 && (!tenant || !available.includes(tenant))) {
+    const hasRequestedTenant = location.pathname.startsWith(withBasePath(`${TENANTS_PATH}/`)) &&
+      location.pathname !== withBasePath(`${TENANTS_PATH}/`);
+    return <TenantPicker available={available} hasRequestedTenant={hasRequestedTenant} />;
+  }
+
+  return (
+    <TenantContext.Provider value={tenant ? { active: tenant, available } : null}>
+      <Workspace key={required ? user?.id : undefined} basename={tenant && tenantBasePath(tenant)} />
+    </TenantContext.Provider>
+  );
+}
+
+function Workspace({ basename }: { basename?: string }) {
+  return (
+    <SWRConfig value={{ provider: () => new Map(), revalidateOnFocus: false, shouldRetryOnError: false }}>
+      <ExtensionProviders>
+        <AppRouter basename={basename} />
+      </ExtensionProviders>
+    </SWRConfig>
+  );
 }
 
 /**
@@ -47,7 +98,7 @@ function AppRouter() {
  * component library's algorithm depend on it, and neither can be resolved above the
  * provider that decides it.
  */
-function ThemedApp() {
+function ThemedApp(props: AppProps) {
   const { mode } = useThemeMode();
 
   // Resolved from the whole install: an extension's tokens restyle the
@@ -89,56 +140,48 @@ function ThemedApp() {
               <Global key={index} styles={theme.globalStyles} />
             ) : null,
           )}
-          {/* Extension providers sit inside the app's own theming so they can read
-              it, and outside the router so they survive navigation. */}
-          <ExtensionProviders>
-            <SWRConfig
-              value={{ revalidateOnFocus: false, shouldRetryOnError: false }}
-            >
-              <AppRouter />
-              <Toaster
-                position="bottom-right"
-                toastOptions={{
-                  style: {
-                    // Dark lifts the toast off the page with a lighter surface, a visible edge and a deep shadow.
-                    background: toastSurface,
-                    color: resolvedTheme.color.text,
-                    border: `1px solid ${mode === "light" ? resolvedTheme.color.border : `color-mix(in srgb, ${resolvedTheme.color.borderStrong} 70%, ${toastSurface})`}`,
-                    borderRadius: resolvedTheme.radius.md,
-                    boxShadow:
-                      mode === "light"
-                        ? "0 6px 20px rgba(21, 25, 39, 0.12)"
-                        : "0 12px 32px rgba(0, 0, 0, 0.6)",
-                    padding: "10px 14px",
-                    fontFamily: resolvedTheme.font.body,
-                    fontSize: 14,
-                  },
-                  success: {
-                    iconTheme: {
-                      primary: mode === "light" ? resolvedTheme.color.success : resolvedTheme.color.successText,
-                      secondary: toastSurface,
-                    },
-                  },
-                  error: {
-                    iconTheme: {
-                      primary: mode === "light" ? resolvedTheme.color.danger : resolvedTheme.color.dangerText,
-                      secondary: toastSurface,
-                    },
-                  },
-                }}
-              />
-            </SWRConfig>
-          </ExtensionProviders>
+          <AppEntry {...props} />
+          <Toaster
+            position="bottom-right"
+            toastOptions={{
+              style: {
+                // Dark lifts the toast off the page with a lighter surface, a visible edge and a deep shadow.
+                background: toastSurface,
+                color: resolvedTheme.color.text,
+                border: `1px solid ${mode === "light" ? resolvedTheme.color.border : `color-mix(in srgb, ${resolvedTheme.color.borderStrong} 70%, ${toastSurface})`}`,
+                borderRadius: resolvedTheme.radius.md,
+                boxShadow:
+                  mode === "light"
+                    ? "0 6px 20px rgba(21, 25, 39, 0.12)"
+                    : "0 12px 32px rgba(0, 0, 0, 0.6)",
+                padding: "10px 14px",
+                fontFamily: resolvedTheme.font.body,
+                fontSize: 14,
+              },
+              success: {
+                iconTheme: {
+                  primary: mode === "light" ? resolvedTheme.color.success : resolvedTheme.color.successText,
+                  secondary: toastSurface,
+                },
+              },
+              error: {
+                iconTheme: {
+                  primary: mode === "light" ? resolvedTheme.color.danger : resolvedTheme.color.dangerText,
+                  secondary: toastSurface,
+                },
+              },
+            }}
+          />
         </ThemeProvider>
       </ConfigProvider>
     </AppExtensionsProvider>
   );
 }
 
-export function App() {
+export function App(props: AppProps) {
   return (
     <ThemeModeProvider supportedModes={resolveSupportedModes(themes)}>
-      <ThemedApp />
+      <ThemedApp {...props} />
     </ThemeModeProvider>
   );
 }

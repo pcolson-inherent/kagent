@@ -19,6 +19,7 @@
  */
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { SESSION_REJECTED_EVENT } from "@/auth/types";
 import { ErrorInfoSchema } from "@/generated/google/rpc/error_details_pb";
 
 export type ApiErrorKind =
@@ -161,6 +162,9 @@ export function fromConnectError(error: unknown, rpc: string): ApiError {
   if (error instanceof ApiError) return error;
 
   if (error instanceof ConnectError) {
+    if (sessionMayHaveLapsed(error) && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(SESSION_REJECTED_EVENT));
+    }
     return new ApiError(error.rawMessage || error.message, {
       kind: kindOf(error.code),
       status: STATUS_BY_CODE[error.code] ?? 500,
@@ -175,6 +179,22 @@ export function fromConnectError(error: unknown, rpc: string): ApiError {
     error instanceof Error ? error.message : `The call to ${rpc} failed.`,
     { kind: "parse", url: rpc, cause: error },
   );
+}
+
+/**
+ * Whether a rejection should make the app re-check the proxy session.
+ *
+ * The controller answers gRPC-Web over HTTP 200 and carries its own status in a
+ * `grpc-status` header or trailer, which ends up in the error's metadata. A 403
+ * without one was written by something in front of it: oauth2-proxy answers an
+ * expired cookie with an HTML 403 page. Connect maps that to `PermissionDenied`,
+ * which on its own would leave the reader shown as signed in. Re-checking is
+ * harmless when the session is still good, so a genuine 403 from a gateway only
+ * costs one userinfo request.
+ */
+export function sessionMayHaveLapsed(error: ConnectError): boolean {
+  if (error.code === Code.Unauthenticated) return true;
+  return error.code === Code.PermissionDenied && !error.metadata.has("grpc-status");
 }
 
 function kindOf(code: Code): ApiErrorKind {

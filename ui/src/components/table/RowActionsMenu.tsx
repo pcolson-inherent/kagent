@@ -12,6 +12,7 @@ import {
   type ExtensionRowAction,
   type ExtensionRowMenuId,
 } from "@/appExtensions";
+import { isConfigurationKind, useConfigurationWritable } from "@/auth/configurationAccess";
 import { DeleteConfirmModal, useModalState, type DeleteConfirmProps } from "./DeleteConfirmModal";
 
 /** The kinds whose rows show an extension menu, and which menu. Other kinds show none. */
@@ -58,11 +59,11 @@ export function RowActionsMenu({
   label,
   detailsTo,
   detailsState,
-  editTo,
+  editTo: editTarget,
   editState,
   editLabel = "Edit",
-  onEdit,
-  copyTo,
+  onEdit: editInPlace,
+  copyTo: copyTarget,
   links = [],
   remove,
 }: {
@@ -90,6 +91,12 @@ export function RowActionsMenu({
   const theme = useTheme();
   const navigate = useNavigate();
   const modal = useModalState();
+  // Configuration managed as code keeps its view and extension items, and loses
+  // edit, copy and delete, which the controller would refuse.
+  const writable = useConfigurationWritable() || !isConfigurationKind(kind);
+  const editTo = writable ? editTarget : undefined;
+  const onEdit = writable ? editInPlace : undefined;
+  const copyTo = writable ? copyTarget : undefined;
   // Namespaced, so same-named resources in two namespaces stay distinguishable.
   const id = namespace ? `${namespace}/${name}` : name;
   const row = { kind, namespace: namespace ?? "", name };
@@ -138,8 +145,12 @@ export function RowActionsMenu({
                 ? { key: `extension:${action.id}`, label: linkLabel(to, action.label, testId), icon: action.icon }
                 : { key: `extension:${action.id}`, label: action.label, icon: action.icon, "data-testid": testId };
             }),
-            { type: "divider" },
-            { key: "delete", label: `Delete ${kind}`, icon: <Trash2 size={14} />, danger: true, "data-testid": `row-delete-${id}` },
+            ...(writable
+              ? [
+                  { type: "divider" as const },
+                  { key: "delete", label: `Delete ${kind}`, icon: <Trash2 size={14} />, danger: true, "data-testid": `row-delete-${id}` },
+                ]
+              : []),
           ],
           onClick: ({ key, domEvent }) => {
             // The menu is portalled but still bubbles through the row in React's tree.

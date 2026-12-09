@@ -25,6 +25,7 @@ import {
   paginationFor,
   sortOrderFor,
 } from "@/components/table/listTable";
+import { ConfigurationWrite } from "@/auth/configurationAccess";
 
 const { Text } = Typography;
 
@@ -199,11 +200,13 @@ export function ModelsPage() {
               shell, and a distribution that supplies its own layout does not inherit it —
               leaving `/models/new` reachable only by typing the URL. An action on the
               list itself belongs to the page, so it survives whatever frames it. */}
-          <Link to={paths.modelNew}>
-            <Button type="primary" icon={<Plus size={14} />} data-testid="models-new">
-              New model
-            </Button>
-          </Link>
+          <ConfigurationWrite>
+            <Link to={paths.modelNew}>
+              <Button type="primary" icon={<Plus size={14} />} data-testid="models-new">
+                New model
+              </Button>
+            </Link>
+          </ConfigurationWrite>
           <RefreshButton onRefresh={refresh} what="Models" loading={isLoading} iconOnly />
         </Space>
       }

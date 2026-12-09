@@ -81,8 +81,10 @@ type Config struct {
 	// because gRPC requires every service to be registered before Serve.
 	RegisterServices func(grpc.ServiceRegistrar)
 	MethodPolicies   MethodPolicies
-	Listener         net.Listener
-	HTTPHandler      http.Handler
+	// ConfigurationWrites, when set, keeps configuration read-only for some callers.
+	ConfigurationWrites auth.ConfigurationWriteGuard
+	Listener            net.Listener
+	HTTPHandler         http.Handler
 }
 
 type Server struct {
@@ -119,6 +121,7 @@ func New(config Config) (*Server, error) {
 			loggingUnaryInterceptor,
 			recoverUnaryInterceptor,
 			authenticationUnaryInterceptor(config.Authenticator, config.ShareStore, config.MethodPolicies, config.AgentIdentityService, config.BootstrapService),
+			configurationWriteUnaryInterceptor(config.ConfigurationWrites),
 			protovalidatemiddleware.UnaryServerInterceptor(validator),
 			errorMappingUnaryInterceptor,
 		),

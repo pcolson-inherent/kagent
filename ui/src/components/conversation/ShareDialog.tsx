@@ -3,18 +3,12 @@ import { Alert, Button, Modal, Space, Table, Tooltip, Typography } from "antd";
 import { useTheme } from "@emotion/react";
 import { Copy, Trash2 } from "lucide-react";
 import { apiClient, type AgentInstanceShare } from "@/api";
-import { withBasePath } from "@/env";
+import { useHref } from "react-router-dom";
 import { buildPath, paths } from "@/router/routes";
 import { copyText } from "@/components/common/copyText";
 import { actionsColumnTitle } from "@/components/table/actionsColumnTitle";
 
 const { Text } = Typography;
-
-/** Build an absolute link for read-only access to a conversation. */
-function shareLink(id: string, token: string): string {
-  const path = buildPath(paths.sharedAgent, { id, token });
-  return `${window.location.origin}${withBasePath(path)}`;
-}
 
 export function ShareDialog({
   conversation,
@@ -27,6 +21,7 @@ export function ShareDialog({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const home = useHref("/").replace(/\/$/, "");
 
   /**
    * `undefined` until the list has been read once.
@@ -88,7 +83,8 @@ export function ShareDialog({
     setError(undefined);
     try {
       const created = await apiClient.agentInstances.shares.create(conversation.id);
-      setFreshLink(shareLink(conversation.id, created.token));
+      const path = buildPath(paths.sharedAgent, { id: conversation.id, token: created.token });
+      setFreshLink(`${window.location.origin}${home}${path}`);
       reload();
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : String(cause));

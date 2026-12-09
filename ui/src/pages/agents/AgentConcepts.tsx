@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ExtensionSlot } from "@/appExtensions";
 import { inlineLink } from "@/components/common/linkStyles";
+import { useConfigurationWritable } from "@/auth/configurationAccess";
 import { CREATE_OPTIONS, type CreateOption } from "./createOptions";
 
 const { Text } = Typography;
@@ -12,6 +13,7 @@ const { Text } = Typography;
 export function AgentConcepts() {
   const theme = useTheme();
   const [, setParams] = useSearchParams();
+  const writable = useConfigurationWritable();
 
   const open = (tab: string) =>
     setParams(
@@ -82,13 +84,13 @@ export function AgentConcepts() {
         <div css={{ display: "grid", gap: theme.space(2), flex: "1 1 260px", minWidth: 0 }}>
           <Box
             kind="AgentTemplate"
-            create={CREATE_OPTIONS.AgentTemplate}
+            create={writable ? CREATE_OPTIONS.AgentTemplate : undefined}
             detail={CREATE_OPTIONS.AgentTemplate.description}
             onOpen={() => open("templates")}
           />
           <Box
             kind="Harness"
-            create={CREATE_OPTIONS.Harness}
+            create={writable ? CREATE_OPTIONS.Harness : undefined}
             detail={CREATE_OPTIONS.Harness.description}
             onOpen={() => open("harnesses")}
           />
@@ -97,7 +99,7 @@ export function AgentConcepts() {
         <MergeArrow theme={theme} />
         <Box
           kind="Agent"
-          create={CREATE_OPTIONS.Agent}
+          create={writable ? CREATE_OPTIONS.Agent : undefined}
           detail={CREATE_OPTIONS.Agent.description}
           onOpen={() => open("agents")}
         />
