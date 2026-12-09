@@ -1,3 +1,4 @@
+import { LOGIN_PATH } from "@/auth/loginRedirect";
 import { writeToolSearch } from "@/components/mcp/toolSearch";
 
 /**
@@ -6,7 +7,7 @@ import { writeToolSearch } from "@/components/mcp/toolSearch";
  */
 export const paths = {
   dashboard: "/",
-  login: "/login",
+  login: LOGIN_PATH,
 
   // Named Agent definitions own configuration and group their conversations.
   agents: "/agents",

@@ -19,6 +19,7 @@
  */
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { SESSION_REJECTED_EVENT } from "@/auth/types";
 import { ErrorInfoSchema } from "@/generated/google/rpc/error_details_pb";
 
 export type ApiErrorKind =
@@ -161,6 +162,9 @@ export function fromConnectError(error: unknown, rpc: string): ApiError {
   if (error instanceof ApiError) return error;
 
   if (error instanceof ConnectError) {
+    if (error.code === Code.Unauthenticated && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(SESSION_REJECTED_EVENT));
+    }
     return new ApiError(error.rawMessage || error.message, {
       kind: kindOf(error.code),
       status: STATUS_BY_CODE[error.code] ?? 500,

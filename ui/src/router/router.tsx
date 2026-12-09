@@ -136,7 +136,7 @@ export const coreRouteKeys: readonly string[] = coreLayoutRoutes.map((r) => r.ke
  * extensions' routes are one list, and the singular choices — which shell, which
  * nav overrides — are already reconciled by the time this sees them.
  */
-export function createAppRouter(extensions: readonly AppExtensionConfig[]) {
+export function createAppRouter(extensions: readonly AppExtensionConfig[], basename = env("BASE_PATH") || "/") {
   const contributedRoutes = extensionRoutes(extensions);
 
   // A contribution that declares `replaces` takes the named route's place, so
@@ -205,5 +205,5 @@ export function createAppRouter(extensions: readonly AppExtensionConfig[]) {
         },
       ],
     },
-  ], { basename: env("BASE_PATH") || "/" });
+  ], { basename });
 }

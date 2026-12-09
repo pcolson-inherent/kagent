@@ -27,6 +27,8 @@
  */
 
 import { runtimeConfig } from "@/api/runtimeConfig";
+import { env, withBasePath } from "@/env";
+import { LOGIN_PATH } from "./loginRedirect";
 
 /** Mirrors the key the Next UI used, so an in-flight attempt survives the swap. */
 const ATTEMPT_KEY = "kagent_reauth_attempt";
@@ -35,7 +37,7 @@ const ATTEMPT_KEY = "kagent_reauth_attempt";
 export const REAUTH_GUARD_WINDOW_MS = 60_000;
 
 /** Where to come back to: the page being read, not the app's front door. */
-function returnTo(location: Pick<Location, "pathname" | "search" | "hash">): string {
+export function returnTo(location: Pick<Location, "pathname" | "search" | "hash">): string {
   return `${location.pathname}${location.search}${location.hash}`;
 }
 
@@ -51,8 +53,19 @@ function returnTo(location: Pick<Location, "pathname" | "search" | "hash">): str
  * *at* `/login`, and the page they wanted is in the query string. See `LoginPage`.
  */
 export function ssoStartUrl(target: string): string {
-  const start = runtimeConfig().ssoRedirectPath;
-  return `${start}?rd=${encodeURIComponent(target)}`;
+  return ssoRedirectUrl(runtimeConfig().ssoRedirectPath, target);
+}
+
+export function ssoSignOutUrl(): string {
+  return ssoRedirectUrl(withBasePath(env("SSO_SIGN_OUT_PATH")), withBasePath(LOGIN_PATH));
+}
+
+function ssoRedirectUrl(endpoint: string, target: string): string {
+  const url = new URL(endpoint, window.location.origin || "https://kagent.invalid");
+  url.searchParams.set("rd", target);
+  return endpoint.startsWith("/") && !endpoint.startsWith("//")
+    ? `${url.pathname}${url.search}${url.hash}`
+    : url.href;
 }
 
 /** The URL that restarts the flow and comes back to the page being read. */

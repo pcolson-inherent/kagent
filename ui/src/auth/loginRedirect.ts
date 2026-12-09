@@ -8,6 +8,14 @@
  * a successful sign-in. So it is checked here before it is used.
  */
 
+import { env, withBasePath } from "@/env";
+
+export const LOGIN_PATH = "/login";
+
+export function isLoginPath(pathname: string): boolean {
+  return pathname.replace(/\/$/, "") === withBasePath(LOGIN_PATH);
+}
+
 // Any fixed placeholder works: it is never dereferenced, only used as the base
 // for URL parsing so we can tell whether `rd` stayed same-origin.
 const SENTINEL_ORIGIN = "http://kagent-login-redirect.invalid";
@@ -37,4 +45,13 @@ export function sanitizeRedirect(rd: string | null | undefined): string {
   } catch {
     return "/";
   }
+}
+
+/** Proxies may supply either the public path or the path after stripping the UI prefix. */
+export function loginDestination(rd: string | null): string {
+  const target = sanitizeRedirect(rd);
+  const base = env("BASE_PATH");
+  const pathname = new URL(target, SENTINEL_ORIGIN).pathname;
+  if (base && (pathname === base || pathname.startsWith(`${base}/`))) return target;
+  return withBasePath(target);
 }

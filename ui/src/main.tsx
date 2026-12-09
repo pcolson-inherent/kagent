@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { isMockMode } from "./api/config";
+import { registerApiBaseUrlResolver } from "./api/transport";
 import { activeAppExtensions } from "./appExtensions/activeExtensions";
 import { extensionBranding, extensionThemes } from "./appExtensions/selectors";
 import { loadExtensionStylesheets } from "./appExtensions/theme";
@@ -8,6 +9,7 @@ import { applyExtensionBranding } from "./appExtensions/branding";
 import { AuthProvider } from "./auth";
 import { App } from "./App";
 import { RootErrorBoundary, RootErrorFallback } from "./RootErrorBoundary";
+import { configuredTenants, tenantAtPath } from "./tenancy/tenants";
 
 async function bootstrap() {
   // Deployment configuration needs no step here: it arrives on `window` from a
@@ -19,6 +21,12 @@ async function bootstrap() {
   // everything already painted.
   loadExtensionStylesheets(extensionThemes(activeAppExtensions));
   applyExtensionBranding(extensionBranding(activeAppExtensions));
+
+  const tenants = configuredTenants();
+  const tenant = tenantAtPath(tenants, window.location.pathname);
+  if (tenants.length > 0 && !isMockMode) {
+    registerApiBaseUrlResolver(() => tenant?.apiBasePath ?? "");
+  }
 
   // Which backend is serving is decided in one place, `api/config.ts`, and read
   // here rather than re-derived: two independent readings of the same env var
@@ -36,7 +44,7 @@ async function bootstrap() {
           extension, and core auth must exist whether or not one is present. */}
       <RootErrorBoundary>
         <AuthProvider>
-          <App />
+          <App tenants={tenants} tenant={tenant} />
         </AuthProvider>
       </RootErrorBoundary>
     </React.StrictMode>,

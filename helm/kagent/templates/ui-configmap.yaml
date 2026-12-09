@@ -16,6 +16,18 @@ data:
   {{- end }}
   {{- if .Values.ui.auth }}
   KAGENT_UI_SSO_REDIRECT_PATH: {{ .Values.ui.auth.ssoRedirectPath | default "/oauth2/start" | quote }}
+  {{- with .Values.ui.auth.userInfoPath }}
+  KAGENT_UI_SSO_USERINFO_PATH: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.ui.auth.signOutPath }}
+  KAGENT_UI_SSO_SIGN_OUT_PATH: {{ . | quote }}
+  {{- end }}
+  {{- end }}
+  {{- if or ((.Values.ui.auth).required) ((index .Values "oauth2-proxy").enabled) }}
+  KAGENT_UI_SSO_REQUIRED: "true"
+  {{- end }}
+  {{- with .Values.ui.tenants }}
+  KAGENT_UI_TENANTS: {{ . | toJson | quote }}
   {{- end }}
   {{- if .Values.ui.streamTimeoutSeconds }}
   KAGENT_UI_STREAM_TIMEOUT_MS: {{ mul (int .Values.ui.streamTimeoutSeconds) 1000 | quote }}

@@ -84,6 +84,25 @@ func TestHelmControllerConfig(t *testing.T) {
 	machine, _, err := render("config:\n  server:\n    auth:\n      serviceAccount: {authority: cluster-a}\n")
 	require.NoError(t, err)
 	require.Equal(t, "cluster-a", machine.GetServer().GetAuth().GetServiceAccount().GetAuthority())
+	t.Run("Given OIDC namespace grants, when Helm renders the controller config, assert that the policy reaches the controller", func(t *testing.T) {
+		withTenants, tenantChecksum, err := render(`config:
+  server:
+    auth:
+      mode: trusted-proxy
+      oidcTenantAccess:
+        adminGroups: [platform]
+        grants:
+          - groups: [team-a]
+            namespaces: [workspace-a]
+`)
+		require.NoError(t, err)
+		policy := withTenants.GetServer().GetAuth().GetOidcTenantAccess()
+		require.Equal(t, []string{"platform"}, policy.GetAdminGroups())
+		require.Len(t, policy.GetGrants(), 1)
+		require.Equal(t, []string{"team-a"}, policy.GetGrants()[0].GetGroups())
+		require.Equal(t, []string{"workspace-a"}, policy.GetGrants()[0].GetNamespaces())
+		require.NotEqual(t, checksum, tenantChecksum)
+	})
 	require.Equal(t, "kagent", base.Database.GetSchema())
 	require.Equal(t, "extensions", base.Database.GetVectorSchema())
 	require.False(t, base.GetDatabase().GetSkipMigrations())

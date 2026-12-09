@@ -60,6 +60,7 @@ func (a *ProxyAuthenticator) Authenticate(ctx context.Context, reqHeaders http.H
 		P: auth.Principal{
 			ID:     auth.PrincipalID("trusted-proxy:"+issuer, userID),
 			Claims: rawClaims,
+			OIDC:   true,
 		},
 		bearerCredential: bearerCredential{authHeader: authHeader, expiresAt: expiresAt},
 	}, nil

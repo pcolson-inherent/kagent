@@ -80,4 +80,13 @@ describe("LoginPage sign-in destination", () => {
 
     expect(assign).toHaveBeenCalledWith("/ui/oauth2/start?rd=%2Fui%2Fagents%2Ffoo");
   });
+
+  it("keeps the public tenant path from the proxy without adding the base path twice", async () => {
+    window.environmentVariables = { BASE_PATH: "/ui" };
+    renderAt("/login?rd=%2Fui%2Ftenants%2Fteam-a%2Fagents%3Ftab%3Dchat%23latest");
+
+    await userEvent.click(screen.getByTestId("login-submit"));
+
+    expect(assign).toHaveBeenCalledWith("/ui/oauth2/start?rd=%2Fui%2Ftenants%2Fteam-a%2Fagents%3Ftab%3Dchat%23latest");
+  });
 });

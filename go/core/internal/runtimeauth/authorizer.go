@@ -21,6 +21,16 @@ func NewAuthorizer(users auth.CollectionAuthorizer, store SessionStore) *Authori
 	return &Authorizer{users: users, store: store}
 }
 
+func (a *Authorizer) VisibleNamespaces(principal auth.Principal) ([]string, bool) {
+	if principal.RuntimeBinding != nil {
+		return nil, true
+	}
+	if visibility, ok := a.users.(auth.NamespaceVisibility); ok {
+		return visibility.VisibleNamespaces(principal)
+	}
+	return nil, false
+}
+
 func (a *Authorizer) Check(ctx context.Context, principal auth.Principal, verb auth.Verb, resource auth.Resource) error {
 	if principal.RuntimeBinding == nil {
 		return a.users.Check(ctx, principal, verb, resource)

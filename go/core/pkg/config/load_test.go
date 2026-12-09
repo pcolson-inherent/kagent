@@ -101,6 +101,42 @@ func TestControllerConfig(t *testing.T) {
 	}
 }
 
+func TestOIDCTenantAccessConfig(t *testing.T) {
+	validGrant := "oidcTenantAccess: {grants: [{groups: [team-a], namespaces: [team-a]}]}"
+	scenarios := []struct {
+		name string
+		auth string
+		want string
+	}{
+		{
+			name: "Given trusted-proxy authentication, when loading a tenant grant, assert that the configuration is valid",
+			auth: "mode: trusted-proxy\n" + validGrant,
+		},
+		{
+			name: "Given insecure authentication, when loading a tenant grant, assert that configuration is rejected",
+			auth: "mode: insecure\n" + validGrant,
+			want: "oidcTenantAccess requires mode trusted-proxy",
+		},
+		{
+			name: "Given a wildcard namespace in a tenant grant, when loading the configuration, assert that validation rejects it",
+			auth: "mode: trusted-proxy\noidcTenantAccess: {grants: [{groups: [team-a], namespaces: ['*']}]}",
+			want: "namespaces",
+		},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			cfg := &configv1.AuthenticationConfig{}
+			require.NoError(t, config.Decode([]byte(scenario.auth), cfg))
+			err := config.Validate(cfg)
+			if scenario.want == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, scenario.want)
+			}
+		})
+	}
+}
+
 func TestDatabaseSkipMigrations(t *testing.T) {
 	for _, tc := range []struct {
 		name, input string

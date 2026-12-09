@@ -159,6 +159,13 @@ config:
   server:
     auth:
       mode: insecure
+      # Optional tenant authorization for verified OIDC groups in trusted-proxy mode.
+      # oidcTenantAccess:
+      #   groupsClaim: groups
+      #   adminGroups: [kagent-platform-admins]
+      #   grants:
+      #     - groups: [kagent-team-a]
+      #       namespaces: [team-a]
       # Opt in to Kubernetes TokenReview authentication independently of the mode.
       # serviceAccount:
       #   authority: kubernetes
@@ -552,9 +559,17 @@ ui:
   # Authentication redirect configuration
   # Change this if using a different auth proxy (e.g., Pomerium, Authelia)
   auth:
+    # -- Require a verified proxy session before displaying the app. The bundled
+    # oauth2-proxy and tenant mode always require a session.
+    required: false
+    userInfoPath: "/oauth2/userinfo"
+    signOutPath: "/oauth2/sign_out"
     # Path to redirect users to when they click "Sign in with SSO" on the login page
     # Default: /oauth2/start (oauth2-proxy's authentication start endpoint)
     ssoRedirectPath: "/oauth2/start"
+  # -- UI tenants, each with id, name, OIDC groups and an origin-relative apiBasePath.
+  # Configure the gateway to authenticate and authorize each API path independently.
+  tenants: []
   # -- Client-side chat stream inactivity timeout (seconds). The browser aborts a
   # streaming response if no event is received within this window. Should be >=
   # ui.nginx.proxyReadTimeout so nginx isn't the silent limit. Default 1800 (30m).

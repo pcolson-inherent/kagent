@@ -20,6 +20,10 @@ export interface EnvironmentVariables {
   API_BASE_URL: string;
   /** Where "Sign in with SSO" sends the browser. */
   SSO_REDIRECT_PATH: string;
+  SSO_REQUIRED: string;
+  SSO_USERINFO_PATH: string;
+  SSO_SIGN_OUT_PATH: string;
+  TENANTS: string;
   /** Conversation stream inactivity timeout, in milliseconds, before the client aborts. */
   STREAM_TIMEOUT_MS: string;
   /** `"true"` serves the whole API from in-browser fixtures. */
@@ -45,6 +49,10 @@ export interface EnvironmentVariables {
 export const CORE_ENV_VARS = {
   API_BASE_URL: "KAGENT_UI_API_BASE_URL",
   SSO_REDIRECT_PATH: "KAGENT_UI_SSO_REDIRECT_PATH",
+  SSO_REQUIRED: "KAGENT_UI_SSO_REQUIRED",
+  SSO_USERINFO_PATH: "KAGENT_UI_SSO_USERINFO_PATH",
+  SSO_SIGN_OUT_PATH: "KAGENT_UI_SSO_SIGN_OUT_PATH",
+  TENANTS: "KAGENT_UI_TENANTS",
   STREAM_TIMEOUT_MS: "KAGENT_UI_STREAM_TIMEOUT_MS",
   ENABLE_MOCK_UI: "KAGENT_UI_ENABLE_MOCK",
   BASE_PATH: "KAGENT_UI_BASE_PATH",
@@ -59,6 +67,10 @@ export const CORE_ENV_VARS = {
 export const ENV_DEFAULTS: EnvironmentVariables = {
   API_BASE_URL: "/api",
   SSO_REDIRECT_PATH: "/oauth2/start",
+  SSO_REQUIRED: "false",
+  SSO_USERINFO_PATH: "/oauth2/userinfo",
+  SSO_SIGN_OUT_PATH: "/oauth2/sign_out",
+  TENANTS: "",
   STREAM_TIMEOUT_MS: "1800000",
   ENABLE_MOCK_UI: "false",
   BASE_PATH: "",

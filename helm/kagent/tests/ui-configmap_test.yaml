@@ -4,6 +4,45 @@ templates:
 set:
   examples.enabled: true
 tests:
+  - it: leaves required sign-in and tenants disabled by default
+    asserts:
+      - notExists:
+          path: data.KAGENT_UI_SSO_REQUIRED
+      - notExists:
+          path: data.KAGENT_UI_TENANTS
+
+  - it: requires sign-in when the bundled OIDC proxy is enabled
+    set:
+      oauth2-proxy.enabled: true
+    asserts:
+      - equal:
+          path: data.KAGENT_UI_SSO_REQUIRED
+          value: "true"
+
+  - it: renders tenant configuration and custom endpoints for an external proxy
+    set:
+      ui.auth.required: true
+      ui.auth.userInfoPath: /sso/userinfo
+      ui.auth.signOutPath: /sso/logout
+      ui.tenants:
+        - id: team-a
+          name: Team A
+          groups: [team-a]
+          apiBasePath: /backends/team-a/api
+    asserts:
+      - equal:
+          path: data.KAGENT_UI_SSO_REQUIRED
+          value: "true"
+      - equal:
+          path: data.KAGENT_UI_SSO_USERINFO_PATH
+          value: /sso/userinfo
+      - equal:
+          path: data.KAGENT_UI_SSO_SIGN_OUT_PATH
+          value: /sso/logout
+      - equal:
+          path: data.KAGENT_UI_TENANTS
+          value: '[{"apiBasePath":"/backends/team-a/api","groups":["team-a"],"id":"team-a","name":"Team A"}]'
+
   - it: offers no built-in skills with the chart defaults
     set:
       examples.enabled: false

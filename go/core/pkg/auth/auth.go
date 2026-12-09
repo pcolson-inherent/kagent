@@ -39,6 +39,8 @@ type Principal struct {
 	ID             string
 	RuntimeBinding *RuntimeBinding
 	Claims         map[string]any // Authenticated provider attributes, such as JWT claims.
+	// OIDC is set only for a user credential authenticated through the trusted OIDC proxy.
+	OIDC bool
 }
 
 type Session interface {
@@ -95,6 +97,12 @@ type Authorizer interface {
 type CollectionAuthorizer interface {
 	Authorizer
 	Scope(ctx context.Context, principal Principal, verb Verb, resourceType string) (authorization.AuthorizationScope, error)
+}
+
+// NamespaceVisibility optionally restricts the namespaces shown by system discovery.
+// The second result is false when discovery has no additional namespace restriction.
+type NamespaceVisibility interface {
+	VisibleNamespaces(Principal) ([]string, bool)
 }
 
 // NoopAuthorizer permits every action and collection entry.

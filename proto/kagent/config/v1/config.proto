@@ -160,6 +160,32 @@ message AuthenticationConfig {
   }];
   string user_id_claim = 2;
   ServiceAccountAuthentication service_account = 3;
+  OIDCTenantAccess oidc_tenant_access = 4;
+
+  option (buf.validate.message).cel = {
+    id: "authentication_config.oidc_tenant_access"
+    message: "oidcTenantAccess requires mode trusted-proxy"
+    expression: "!has(this.oidc_tenant_access) || this.mode == 'trusted-proxy'"
+  };
+}
+
+// OIDCTenantAccess maps groups in a verified OIDC credential to namespaces.
+message OIDCTenantAccess {
+  // Defaults to the groups claim when unset.
+  string groups_claim = 1;
+  repeated string admin_groups = 2 [(buf.validate.field).repeated.items.string.min_len = 1];
+  repeated OIDCTenantNamespaceGrant grants = 3 [(buf.validate.field).repeated.min_items = 1];
+}
+
+message OIDCTenantNamespaceGrant {
+  repeated string groups = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    items: {string: {min_len: 1}}
+  }];
+  repeated string namespaces = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    items: {string: {pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", max_len: 63}}
+  }];
 }
 
 // Platform-owned invocation authentication for the fixed kagent-invocation audience,

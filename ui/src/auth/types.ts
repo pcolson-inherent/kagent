@@ -1,18 +1,7 @@
 /**
- * The three states the UI has always modelled, carried over from the Next
- * server action this replaces.
- *
- * - `authenticated` — a valid session; the user's identity is known.
- * - `expired`       — an auth proxy is in front and answering, but the session
- *                     it holds is no longer good. The UI should re-run OIDC.
- * - `unsecured`     — there is no auth proxy in front at all.
- *
- * `unsecured` is the one with teeth. The original code carried a warning about
- * it and it still applies: the UI must never redirect in this state, because
- * the `/oauth2` endpoint it would redirect to does not exist, and the browser
- * would bounce between the app and a 404 forever. Every ambiguous outcome
- * resolves here, so the loop is unreachable by construction rather than by
- * remembering to check.
+ * `authenticated` supplies an identity. `expired` is an explicit proxy rejection.
+ * `unsecured` means the session endpoint did not supply a usable response. Deployments
+ * that require SSO keep the workspace closed in either of those last two states.
  */
 export type AuthStatus = "authenticated" | "expired" | "unsecured";
 
@@ -47,11 +36,12 @@ export interface AuthSource {
   /**
    * Resolves the current session.
    *
-   * Must never reject. A transport failure is not an error condition here — it
-   * is evidence that nothing is fronting the app, which is `unsecured`.
+   * Must never reject. A transport failure resolves as `unsecured`.
    */
   resolve(signal?: AbortSignal): Promise<AuthResult>;
 }
 
 /** The `unsecured` result, which is also the safe answer to anything unclear. */
 export const UNSECURED: AuthResult = { status: "unsecured", user: null };
+
+export const SESSION_REJECTED_EVENT = "kagent:session-rejected";
